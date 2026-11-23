@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# codespell settings, read by local runs and by CI.
+
+[codespell]
+# Licence texts are kept exactly as published; build output and the
+# Zephyr workspace are not ours.
+skip = ./LICENSE,./LICENSES,./build,./nodes/build,./.west,./zephyr,./modules,./bootloader,./tools/net-tools
+# Names, not typos: FreeBSD's <sys/systm.h> in .clang-format.
+ignore-words-list = systm

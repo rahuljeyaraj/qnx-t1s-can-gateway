@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+
+# Local editor workspace files
+*.code-workspace
+
+# Build output (make, make check, west build in nodes/)
+/build/
+/nodes/build/
+
+# Zephyr workspace for the node applications (west init -l nodes,
+# west update)
+/.west/
+/zephyr/
+/modules/
+/bootloader/
+/tools/net-tools/
