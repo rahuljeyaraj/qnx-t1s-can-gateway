@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+
+name: Bug report
+description: Something in the gateway does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems go through private
+        reporting instead; see SECURITY.md.
+
+        Logs and captures can contain MAC addresses, IP addresses and
+        serial numbers. Replace them with placeholders if you prefer.
+  - type: input
+    id: gateway-version
+    attributes:
+      label: Gateway version
+      description: Release tag, or commit SHA if built from source.
+      placeholder: v0.1.0 or 1a2b3c4d5e6f
+    validations:
+      required: true
+  - type: input
+    id: sdp-version
+    attributes:
+      label: QNX SDP version
+      placeholder: "8.0.x"
+    validations:
+      required: true
+  - type: input
+    id: bsp-build
+    attributes:
+      label: BSP build
+      description: Name and build number of the board support package.
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      placeholder: Raspberry Pi 4 Model B, 4 GB
+    validations:
+      required: true
+  - type: textarea
+    id: can-board
+    attributes:
+      label: CAN board
+      description: >-
+        CAN FD controller board, its oscillator, how it is wired (SPI bus,
+        chip select, interrupt pin), and the qnx/socketcan commit the CAN
+        driver and module were built from.
+    validations:
+      required: true
+  - type: textarea
+    id: t1s-board
+    attributes:
+      label: 10BASE-T1S board
+      description: >-
+        10BASE-T1S MAC-PHY board, how it is wired, the qnx-t1s version, and
+        the PLCA settings of each node on the bus.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Gateway configuration file
+      description: The configuration file the gateway was started with.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands and configuration, from boot to the problem.
+      placeholder: |
+        1. Start io-sock with ...
+        2. Start t1s-gateway with ...
+        3. Send ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: slog2info
+    attributes:
+      label: slog2info output
+      description: Output of `slog2info` covering the problem.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture
+      description: >-
+        If you can, attach a capture of the traffic on the 10BASE-T1S
+        interface (`tcpdump -i <interface> -w capture.pcap`), zipped.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Workarounds tried, related issues, other context.
