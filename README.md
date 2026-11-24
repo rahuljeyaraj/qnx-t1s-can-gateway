@@ -50,6 +50,13 @@ installation and a checkout of
 [qnx/socketcan](https://github.com/qnx/socketcan) for its header: this
 repository contains no QNX files, and releases are source only.
 
+## Usage
+
+[docs/usage.md](docs/usage.md) describes the configuration file, the
+demo configuration and the counters.
+[docs/architecture.md](docs/architecture.md) shows how the gateway is
+built and the path a frame takes.
+
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Every
