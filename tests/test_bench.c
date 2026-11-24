@@ -253,6 +253,148 @@ test_can_passive(void)
 	    "at 100 status can 03\n"));
 }
 
+/*
+ * CAN goes down and comes back while a stalk frame is held for the
+ * minimum interval: the held frame is the newest value, so it goes out to
+ * both buses when the interval ends.
+ */
+static void
+test_flap_while_held(void)
+{
+	T_ASSERT(bench_run("flap while held", NULL,
+	    "at 10 t1s 0x120 01 01\n"
+	    "expect can fd brs 0x220 01 01\n"
+	    "expect t1s 0x220 01 01\n"
+	    "at 15 t1s 0x120 02 02\n"
+	    "at 18 down can\n"
+	    "at 22 up can\n"
+	    "at 29 none\n"
+	    "at 30 expect can fd brs 0x220 02 02\n"
+	    "expect t1s 0x220 02 02\n"
+	    "count stalk held 1\n"
+	    "count stalk drop_down 0\n"
+	    "count can drop_down 0\n"));
+}
+
+/*
+ * CAN is down when a held frame is released: it goes to 10BASE-T1S only,
+ * and is counted and dropped for CAN, not sent when CAN comes back.
+ */
+static void
+test_down_at_release(void)
+{
+	T_ASSERT(bench_run("down at release", NULL,
+	    "at 10 t1s 0x120 01 01\n"
+	    "expect can fd brs 0x220 01 01\n"
+	    "expect t1s 0x220 01 01\n"
+	    "at 15 t1s 0x120 02 02\n"
+	    "at 20 down can\n"
+	    "at 30 expect t1s 0x220 02 02\n"
+	    "count stalk drop_down 1\n"
+	    "count can drop_down 1\n"
+	    "at 40 up can\n"
+	    "at 99 none\n"
+	    "count stalk out 3\n"
+	    "count can tx 2		# and GW_STATUS at 0\n"));
+}
+
+/*
+ * The stalk goes quiet while CAN is down: the park frame goes to
+ * 10BASE-T1S only and is not sent again when CAN comes back; the next
+ * stalk frame reaches both buses as usual.
+ */
+static void
+test_timeout_while_down(void)
+{
+	T_ASSERT(bench_run("timeout while down", NULL,
+	    "at 100 down can\n"
+	    "at 499 none\n"
+	    "at 500 expect t1s 0x220 00 00\n"
+	    "count stalk timeouts 1\n"
+	    "count stalk drop_down 1\n"
+	    "count can drop_down 1\n"
+	    "at 600 up can\n"
+	    "at 1200 none\n"
+	    "count stalk timeouts 1\n"
+	    "count stalk drop_down 1\n"
+	    "at 1210 t1s 0x120 01 01\n"
+	    "expect can fd brs 0x220 01 01\n"
+	    "expect t1s 0x220 01 01\n"));
+}
+
+/* With both buses down, the park frame is dropped for each of them. */
+static void
+test_timeout_both_down(void)
+{
+	T_ASSERT(bench_run("timeout both down", NULL,
+	    "at 100 down can\n"
+	    "down t1s\n"
+	    "at 500 none\n"
+	    "count stalk timeouts 1\n"
+	    "count stalk drop_down 2\n"
+	    "count can drop_down 1\n"
+	    "count t1s drop_down 1\n"
+	    "count stalk out 0\n"));
+}
+
+/*
+ * GW_STATUS byte 0 follows the buses through every combination, and goes
+ * only to the buses that are up; the local feed gets it throughout.
+ */
+static void
+test_status_bits(void)
+{
+	T_ASSERT(bench_run("status bits", NULL,
+	    "at 0 status can 03\n"
+	    "status t1s 03\n"
+	    "status local 03\n"
+	    "at 10 down t1s\n"
+	    "at 100 status can 01\n"
+	    "nostatus t1s\n"
+	    "status local 01\n"
+	    "at 110 down can\n"
+	    "at 200 nostatus can\n"
+	    "nostatus t1s\n"
+	    "status local 00\n"
+	    "at 210 up t1s\n"
+	    "at 300 status t1s 02\n"
+	    "nostatus can\n"
+	    "status local 02\n"
+	    "at 310 up can\n"
+	    "at 400 status can 03\n"
+	    "status t1s 03\n"
+	    "status local 03\n"));
+}
+
+/*
+ * CAN goes down and up twice: each frame for CAN while it is down is
+ * counted once, for the bus and for the route; nothing else is lost.
+ */
+static void
+test_flap_counters(void)
+{
+	T_ASSERT(bench_run("flap counters", NULL,
+	    "at 10 down can\n"
+	    "at 20 t1s 0x120 01 01\n"
+	    "expect t1s 0x220 01 01\n"
+	    "at 30 up can\n"
+	    "at 40 down can\n"
+	    "at 50 t1s 0x120 02 02\n"
+	    "expect t1s 0x220 02 02\n"
+	    "at 60 up can\n"
+	    "at 70 t1s 0x120 03 03\n"
+	    "expect can fd brs 0x220 03 03\n"
+	    "expect t1s 0x220 03 03\n"
+	    "count stalk in 3\n"
+	    "count stalk out 4\n"
+	    "count stalk drop_down 2\n"
+	    "count stalk drop_send 0\n"
+	    "count can drop_down 2\n"
+	    "count can tx 2		# and GW_STATUS at 0\n"
+	    "count t1s tx 4		# and GW_STATUS at 0\n"
+	    "count t1s rx 3\n"));
+}
+
 static const struct t_case cases[] = {
 	T_CASE(test_stalk_to_wiper),
 	T_CASE(test_stalk_burst),
@@ -265,6 +407,12 @@ static const struct t_case cases[] = {
 	T_CASE(test_stalk_out_of_map),
 	T_CASE(test_fd_to_classic),
 	T_CASE(test_can_passive),
+	T_CASE(test_flap_while_held),
+	T_CASE(test_down_at_release),
+	T_CASE(test_timeout_while_down),
+	T_CASE(test_timeout_both_down),
+	T_CASE(test_status_bits),
+	T_CASE(test_flap_counters),
 };
 
 int
