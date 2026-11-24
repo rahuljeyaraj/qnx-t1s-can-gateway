@@ -37,7 +37,7 @@ VERSION	:= $(shell sed -n 's/^.*GW_VERSION "\(.*\)".*$$/\1/p' src/version.h)
 #         headers
 #   PORT  portable C99 (codec, configuration, routing, core); only
 #         standard C headers, also built by the host tests
-QNX_SRCS = src/gw_main.c
+QNX_SRCS = src/gw_main.c src/gw_qnx.c
 PORT_SRCS = src/acf.c src/conf.c src/gw.c src/route.c
 
 QNX_CFLAGS = -std=gnu11 -Wall -Wextra -Werror -I$(SOCKETCAN_INC)
@@ -47,8 +47,9 @@ COMMON_CFLAGS = -O2 -g $(DEPFLAGS)
 # Header dependencies. qcc ignores a bare -MMD, so pass it to the
 # preprocessor directly, which also needs the object name (-MT).
 DEPFLAGS = -Wp,-MMD,$(@:.o=.d),-MP,-MT,$@
-# The BSD socket API is in libsocket on QNX, not in libc.
-LDLIBS	= -lsocket
+# The BSD socket API is in libsocket on QNX, not in libc; the system log
+# API in libslog2.
+LDLIBS	= -lsocket -lslog2
 
 QNX_OBJS = $(QNX_SRCS:src/%.c=$(OUT)/%.o)
 PORT_OBJS = $(PORT_SRCS:src/%.c=$(OUT)/%.o)
