@@ -44,8 +44,8 @@ tested with.
 
 ## Building
 
-Build instructions will follow with the first source code. You will need
-your own QNX SDP 8.0 installation and a checkout of
+See [docs/build.md](docs/build.md). You need your own QNX SDP 8.0
+installation and a checkout of
 [qnx/socketcan](https://github.com/qnx/socketcan) for its header: this
 repository contains no QNX files, and releases are source only.
 
