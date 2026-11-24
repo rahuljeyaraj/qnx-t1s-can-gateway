@@ -35,5 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-v` also logs to stderr, `-V` prints the version.
 - `gw-inject`, a test tool that sends and receives IEEE 1722 ACF CAN
   messages over raw Ethernet or UDP.
+- `t1s-gateway` checks each bus every `reopen` milliseconds, so it also
+  finds an interface that was taken down, a 10BASE-T1S interface without
+  carrier, or an io-sock instance that stopped while the bus was quiet.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main

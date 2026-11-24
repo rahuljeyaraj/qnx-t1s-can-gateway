@@ -15,7 +15,10 @@
  * address, for a program on the same machine. It never receives.
  *
  * Like the CAN port, neither closes its descriptor on its own: a fatal
- * error is stored in err, and the event loop closes and reopens.
+ * error is stored in err, and the event loop closes and reopens. The
+ * 10BASE-T1S port also has gw_eth_check(), which the event loop calls now
+ * and then to find an interface without carrier or an io-sock instance
+ * that went away while the bus was quiet.
  *
  * QNX only.
  */
@@ -62,7 +65,8 @@ struct gw_eth_stats {
 };
 
 struct gw_eth {
-	int fd; /* -1 when closed */
+	int fd;	 /* -1 when closed */
+	int ctl; /* for interface ioctls; -1 when closed or no ifname */
 	struct gw_eth_conf conf;
 	char ifname[CONF_IFNAME_MAX];
 	uint8_t mac[CONF_MAC_LEN]; /* ours, on ifname */
@@ -92,6 +96,7 @@ struct gw_local {
 void gw_eth_init(struct gw_eth *e);
 int gw_eth_open(struct gw_eth *e, const struct gw_eth_conf *conf);
 void gw_eth_close(struct gw_eth *e);
+int gw_eth_check(struct gw_eth *e);
 int gw_eth_read(struct gw_eth *e, gw_rx_cb_t *cb, void *arg);
 int gw_eth_send(struct gw_eth *e, const struct gw_frame *f);
 void gw_eth_dump(const struct gw_eth *e);

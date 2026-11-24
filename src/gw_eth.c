@@ -22,6 +22,7 @@
 #include <net/bpf.h>
 #include <net/if.h>
 #include <net/if_dl.h>
+#include <net/if_media.h>
 #include <netinet/in.h>
 
 #include <arpa/inet.h>
@@ -124,6 +125,7 @@ gw_eth_init(struct gw_eth *e)
 {
 	memset(e, 0, sizeof(*e));
 	e->fd = -1;
+	e->ctl = -1;
 }
 
 /*
@@ -322,6 +324,7 @@ out_close:
 int
 gw_eth_open(struct gw_eth *e, const struct gw_eth_conf *conf)
 {
+	char prefix[CONF_PATH_MAX];
 	int error;
 
 	e->conf = *conf;
@@ -335,7 +338,85 @@ gw_eth_open(struct gw_eth *e, const struct gw_eth_conf *conf)
 		return (error);
 	e->tx.stream_id = stream_id(e->mac, conf->stream_index);
 	e->tx.can_bus_id = conf->bus_id;
+
+	/*
+	 * The interface's flags and media status come from the instance
+	 * that has the interface, through a socket of its own.
+	 */
+	if (e->ifname[0] != '\0') {
+		if (conf->l2)
+			bpf_prefix(conf->bpf, prefix, sizeof(prefix));
+		else
+			strlcpy(prefix, conf->sock, sizeof(prefix));
+		e->ctl = gw_qnx_socket(prefix, AF_INET, SOCK_DGRAM, 0);
+		if (e->ctl == -1) {
+			error = errno;
+			gw_eth_close(e);
+			return (error);
+		}
+	}
+	/* Open only on an interface that can carry frames now. */
+	if ((error = gw_eth_check(e)) != 0) {
+		gw_eth_close(e);
+		return (error);
+	}
 	return (0);
+}
+
+/*
+ * Checks that the port and its interface still work: a quiet bus gives no
+ * read or write that would fail. The descriptor must answer an ioctl
+ * (bpf(4) BIOCGBLEN, or getsockname() for UDP), which fails once its
+ * io-sock instance has gone. The interface must be up (SIOCGIFFLAGS,
+ * IFF_UP) and, if its driver reports a media status, have carrier
+ * (SIOCGIFMEDIA, IFM_ACTIVE). Called from gw_eth_open(), and from the
+ * event loop every "reopen" milliseconds and when select() reports a bad
+ * descriptor. Returns 0, or the error (ENETDOWN for an interface that is
+ * down, ENOLINK for one without carrier), which is also left in e->err.
+ */
+int
+gw_eth_check(struct gw_eth *e)
+{
+	struct ifmediareq ifm;
+	struct sockaddr_in sin;
+	struct ifreq ifr;
+	socklen_t len;
+	u_int blen;
+	int r;
+
+	if (e->fd == -1 || e->err != 0)
+		return (e->err);
+	if (e->conf.l2)
+		r = ioctl(e->fd, BIOCGBLEN, &blen);
+	else {
+		len = sizeof(sin);
+		r = getsockname(e->fd, (struct sockaddr *)&sin, &len);
+	}
+	if (r == -1)
+		goto out_errno;
+	if (e->ctl == -1)
+		return (0);
+
+	memset(&ifr, 0, sizeof(ifr));
+	strlcpy(ifr.ifr_name, e->ifname, sizeof(ifr.ifr_name));
+	if (ioctl(e->ctl, SIOCGIFFLAGS, &ifr) == -1)
+		goto out_errno;
+	if ((ifr.ifr_flags & IFF_UP) == 0) {
+		e->err = ENETDOWN;
+		return (e->err);
+	}
+	/* A driver without media support fails the call: no carrier test. */
+	memset(&ifm, 0, sizeof(ifm));
+	strlcpy(ifm.ifm_name, e->ifname, sizeof(ifm.ifm_name));
+	if (ioctl(e->ctl, SIOCGIFMEDIA, &ifm) == 0 &&
+	    (ifm.ifm_status & IFM_AVALID) != 0 &&
+	    (ifm.ifm_status & IFM_ACTIVE) == 0)
+		e->err = ENOLINK;
+	return (e->err);
+
+out_errno:
+	e->err = errno != 0 ? errno : EIO;
+	return (e->err);
 }
 
 /* Closes the port. Safe on a closed port. */
@@ -345,6 +426,9 @@ gw_eth_close(struct gw_eth *e)
 	if (e->fd != -1)
 		close(e->fd);
 	e->fd = -1;
+	if (e->ctl != -1)
+		close(e->ctl);
+	e->ctl = -1;
 	free(e->buf);
 	e->buf = NULL;
 	e->buflen = 0;
