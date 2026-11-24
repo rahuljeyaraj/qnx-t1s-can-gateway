@@ -17,7 +17,8 @@ read from a text file:
   messages in NTSCF packets (EtherType 0x22F0), through the
   `devs-lan865x` driver from
   [qnx-t1s](https://github.com/rahuljeyaraj/qnx-t1s). The same packets
-  can be sent over UDP instead.
+  can be sent over UDP instead. [docs/wire-format.md](docs/wire-format.md)
+  describes the layout.
 
 The repository also holds two Zephyr applications for test nodes, one on
 each bus, that use the same IEEE 1722 code as the gateway.
