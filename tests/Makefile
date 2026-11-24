@@ -6,6 +6,8 @@
 #
 #   make check
 #   make check CC=gcc CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -g"
+#   make pcap     write the golden IEEE 1722 frames to
+#                 build/host/acf-golden.pcap, for Wireshark
 
 CC	?= cc
 CFLAGS	?= -Wall -Wextra -Werror -g
@@ -14,16 +16,17 @@ STD	= -std=c99 -pedantic
 CPPFLAGS += -I../src
 
 BUILD	= ../build/host
-TESTS	= test_frame
+TESTS	= test_frame test_acf
 BINS	= $(TESTS:%=$(BUILD)/%)
 
 # Sources each test program links besides its own file and the harness.
 SRCS_test_frame =
+SRCS_test_acf = ../src/acf.c acf_vectors.c
 
 HARNESS	= t.c t.h
-HDRS	= $(wildcard ../src/*.h)
+HDRS	= $(wildcard ../src/*.h) acf_vectors.h
 
-.PHONY: all check clean FORCE
+.PHONY: all check clean pcap FORCE
 .DELETE_ON_ERROR:
 
 all: $(BINS)
@@ -47,6 +50,16 @@ $(BUILD)/flags: FORCE | $(BUILD)
 $(BINS): $(BUILD)/%: %.c $$(SRCS_$$*) $(HARNESS) $(HDRS) $(BUILD)/flags \
     | $(BUILD)
 	$(CC) $(STD) $(CPPFLAGS) $(CFLAGS) -o $@ $< t.c $(SRCS_$*) $(LDFLAGS)
+
+PCAP	= $(BUILD)/acf-golden.pcap
+
+pcap: $(PCAP)
+
+$(PCAP): $(BUILD)/acf_pcap
+	$(BUILD)/acf_pcap $@
+
+$(BUILD)/acf_pcap: acf_pcap.c acf_vectors.c $(HDRS) $(BUILD)/flags | $(BUILD)
+	$(CC) $(STD) $(CPPFLAGS) $(CFLAGS) -o $@ acf_pcap.c acf_vectors.c 	    $(LDFLAGS)
 
 $(BUILD):
 	mkdir -p $@
