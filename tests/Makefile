@@ -19,7 +19,7 @@ BUILD	= ../build/host
 # Files the tests read or write; relative to tests/, where make runs them.
 CPPFLAGS += -DDEMO_CONF=\"../config/demo.conf.example\" \
 	    -DT_BUILD_DIR=\"$(BUILD)\"
-TESTS	= test_frame test_acf test_route test_conf test_gw
+TESTS	= test_frame test_acf test_route test_conf test_gw test_bench
 BINS	= $(TESTS:%=$(BUILD)/%)
 
 # Sources each test program links besides its own file and the harness.
@@ -28,9 +28,11 @@ SRCS_test_acf = ../src/acf.c acf_vectors.c
 SRCS_test_route = ../src/route.c
 SRCS_test_conf = ../src/conf.c ../src/route.c ../src/acf.c
 SRCS_test_gw = ../src/gw.c ../src/conf.c ../src/route.c ../src/acf.c
+SRCS_test_bench = bench.c ../src/gw.c ../src/conf.c ../src/route.c \
+		  ../src/acf.c
 
 HARNESS	= t.c t.h
-HDRS	= $(wildcard ../src/*.h) acf_vectors.h
+HDRS	= $(wildcard ../src/*.h) acf_vectors.h bench.h
 
 .PHONY: all check clean pcap FORCE
 .DELETE_ON_ERROR:
