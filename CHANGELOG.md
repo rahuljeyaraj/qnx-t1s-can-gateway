@@ -20,5 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - IEEE 1722 encoder and decoder for CAN and CAN FD frames: NTSCF
   packets with ACF CAN Brief messages, over Ethernet or UDP. ACF CAN
   messages are accepted on receive.
+- Configuration file with a static routing table. Each route matches
+  CAN identifiers by value and mask and can change the identifier, the
+  CAN FD format and one payload byte, keep a minimum interval between
+  frames, and send a fixed frame when its source goes quiet.
+  `t1s-gateway -c` checks the file and reports the first error with its
+  line number.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main

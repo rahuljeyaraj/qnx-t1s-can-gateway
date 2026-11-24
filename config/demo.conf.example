@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# t1s-gateway configuration for the demo bench: a cabin node on
+# 10BASE-T1S and a chassis node on CAN FD. docs/usage.md describes every
+# key. The CAN identifiers are this project's own demo catalogue, not a
+# standard, and the times are example settings.
+
+can             can0
+can_sock        /can
+t1s             lan865x0
+t1s_mode        l2
+t1s_bpf         /alt/dev/bpf
+t1s_dst         91:e0:f0:00:01:00
+bus_id          1
+stream_index    1
+local_port      17221
+status_interval 100
+reopen          1000
+log             info
+
+# Wiper. The cabin node sends the stalk position as CABIN_STALK (0x120,
+# byte 0: 0 off, 1 interval, 2 low, 3 high; byte 1: alive counter). The
+# gateway sends it on as WIPER_CMD (0x220) to the chassis node on CAN FD,
+# and back to the cabin node so its LEDs show the mode the gateway chose.
+# The map passes the four positions through and drops any other value.
+# If the stalk is silent for 500 ms, WIPER_CMD 00 00 (park) goes out once.
+route stalk
+	from		t1s 0x120/0x7ff
+	to		can t1s
+	id		0x220
+	fd		1
+	brs		1
+	map		0 0:0 1:1 2:2 3:3
+	min_interval	20
+	timeout		500 00 00
+end
+
+# Speed. The chassis node sends CHASSIS_SPEED (0x330, 16 bytes, CAN FD);
+# the gateway passes it to the cabin node and the local feed unchanged.
+route speed
+	from		can 0x330
+	to		t1s local
+	min_interval	50
+end
