@@ -6,16 +6,25 @@ SPDX-License-Identifier: Apache-2.0
 # Usage
 
 `t1s-gateway` reads a configuration file that names the two interfaces
-and lists the routes between them. A frame goes from one bus to another
-only if a route says so.
+and lists the routes between them, opens both buses, and forwards
+frames until it is stopped. A frame goes from one bus to another only
+if a route says so.
 
 ```sh
 t1s-gateway -c /path/to/gateway.conf
 ```
 
-The program does not open the buses yet: it reads and checks the
-configuration file, then exits. It exits with status 0 if the file is
-good, and with status 1 after printing the first error:
+## Command line
+
+| Option | Meaning |
+|---|---|
+| `-c file` | Read the configuration from `file`. Required. |
+| `-n` | Check the file, print the configuration as the gateway read it, defaults included, in the file's own syntax, and exit. Opens nothing. |
+| `-v` | Write every log message to stderr as well as to slog2. |
+| `-V` | Print the version and exit. |
+
+If the file cannot be read or has an error, the gateway prints the
+first error and exits with status 1 before it opens anything:
 
 ```
 t1s-gateway: gateway.conf:23: route stalk: brs 1 needs CAN FD frames, but fd is 0
@@ -23,6 +32,81 @@ t1s-gateway: gateway.conf:23: route stalk: brs 1 needs CAN FD frames, but fd is 
 
 Warnings are printed the same way, with `warning:` after the line
 number, and do not stop the program.
+
+### Signals
+
+| Signal | Effect |
+|---|---|
+| SIGTERM, SIGINT | Log the counters, close the buses and exit with status 0. |
+| SIGHUP | Read the file again. If it has no errors, log the counters and then use it: the routes and the counters start afresh, and a bus whose settings changed is closed and opened again. If it has an error, log the error and keep the configuration in use. |
+
+### Log
+
+Messages go to slog2, in the buffer set `t1s_gateway` (slog2 shows the
+`-` of the program name as `_`):
+
+```sh
+slog2info -b t1s_gateway
+```
+
+Errors and warnings also go to stderr; with `-v`, every message does.
+The `log` key sets the lowest level that is logged.
+
+### When a bus goes away
+
+The gateway never exits because of a bus. If a bus cannot be opened at
+start-up, or a read or a write shows that its interface or its io-sock
+instance has gone (for example after `ifconfig vcan0 down`), the gateway
+logs it once, reports the bus as down, and tries to open it again every
+`reopen` milliseconds. Frames for a bus that is down are counted and
+dropped (`drop_down`); the other bus keeps working.
+
+## Running on the Raspberry Pi
+
+Each bus runs in its own io-sock instance, so that either can stop
+while the other keeps working:
+
+| Instance | Holds | Started with |
+|---|---|---|
+| `/can` | QNX's SocketCAN module and a CAN driver: `can0` | `io-sock -m <dir>/mods-can.so -d <dir>/<CAN driver>.so -o prefix=/can` |
+| `/alt` | the 10BASE-T1S driver from qnx-t1s: `lan865x0` | `io-sock -o prefix=/alt,config=<lan865x.conf> -d <dir>/devs-lan865x.so` |
+
+The demo configuration uses these names. One instance with both drivers
+works too: leave `can_sock` at `""` and set `t1s_bpf` to that
+instance's BPF device.
+
+As root:
+
+1. Start both instances.
+2. Bring up the 10BASE-T1S interface. An address is needed only for
+   `t1s_mode udp`:
+   ```sh
+   SOCK=/alt ifconfig lan865x0 inet 192.0.2.1/24 up
+   ```
+3. Let the gateway's user read and write the BPF device. io-sock creates
+   it for root only, each time the instance starts:
+   ```sh
+   setfacl -m u:<user>:rw /alt/dev/bpf
+   ```
+
+Then, as that user:
+
+```sh
+t1s-gateway -c gateway.conf
+```
+
+The CAN socket needs no root. Starting io-sock, `ifconfig` and
+`setfacl` do.
+
+| Check | Pass |
+|---|---|
+| `t1s-gateway -n -c gateway.conf` | prints the configuration; exit status 0 |
+| `slog2info -b t1s_gateway` after the start | `can: can0: open` and `t1s: lan865x0: open`, then `can: down -> up` and `t1s: down -> up` |
+| a frame that a route matches, sent on one bus | arrives on the other bus as the route says; the route's `out` counter goes up |
+| `kill -TERM <pid of t1s-gateway>` | the counters in the log; exit status 0 |
+
+[testing.md](testing.md) shows how to test with a virtual CAN
+interface and no other 10BASE-T1S node.
 
 ## The configuration file
 
@@ -41,16 +125,16 @@ The file is plain text, one setting per line:
 | Key | Value | Default | Meaning |
 |---|---|---|---|
 | `can` | interface name | `can0` | The CAN interface. |
-| `can_sock` | path, or `""` | `""` | The prefix of the io-sock instance that runs the CAN driver, such as `/can`. `""` means the default instance. |
+| `can_sock` | path, or `""` | `""` | The prefix of the io-sock instance that runs the CAN driver, such as `/can`. `""` means the instance the gateway was started in (the `SOCK` environment variable, or the default one). The gateway sets `SOCK` only while it creates the CAN socket, so the two buses can be in different instances. |
 | `t1s` | interface name | `lan865x0` | The 10BASE-T1S interface. |
 | `t1s_mode` | `l2` or `udp` | `l2` | `l2` sends IEEE 1722 frames as raw Ethernet (EtherType 0x22F0) through BPF; `udp` sends the same packets over UDP port 17220. See [wire-format.md](wire-format.md). |
-| `t1s_bpf` | path | `/dev/bpf` | `l2`: the BPF device of the io-sock instance that runs the 10BASE-T1S driver, such as `/alt/dev/bpf`. |
+| `t1s_bpf` | path | `/dev/bpf` | `l2`: the BPF device of the io-sock instance that runs the 10BASE-T1S driver, such as `/alt/dev/bpf`. Each instance has its own. The gateway reads the interface's MAC address from the instance whose prefix is the part of the path before `/dev/bpf` (here `/alt`). |
 | `t1s_dst` | MAC address | `91:e0:f0:00:01:00` | `l2`: the destination address of the frames the gateway sends. |
 | `t1s_peer` | IPv4 address | none | `udp`: where the datagrams go, one address or the broadcast address of the subnet. Required in `udp` mode. |
-| `t1s_sock` | path, or `""` | `""` | `udp`: the prefix of the io-sock instance of the 10BASE-T1S interface. |
+| `t1s_sock` | path, or `""` | `""` | `udp`: the prefix of the io-sock instance of the 10BASE-T1S interface, for the UDP socket and the interface's MAC address. |
 | `bus_id` | 0 to 31 | `1` | The `can_bus_id` the gateway writes into each ACF message. |
 | `stream_index` | 0 to 65535 | `1` | The low 16 bits of the NTSCF `stream_id`; the upper 48 bits are the interface's MAC address. |
-| `local_port` | 0 to 65535 | `0` | A UDP port on the loopback address that gets a copy of the frames routed to `local`, for a local display program. `0` turns it off. |
+| `local_port` | 0 to 65535 | `0` | A UDP port on the loopback address that gets a copy of the frames routed to `local`, for a local display program, in the UDP format of [wire-format.md](wire-format.md). The socket is in the instance the gateway was started in. `0` turns it off. |
 | `status_interval` | milliseconds | `0` | How often the gateway sends its status frame (below). `0` turns it off. |
 | `reopen` | milliseconds, at least 1 | `1000` | How long to wait between tries to reopen a bus that went away. |
 | `log` | `error`, `warn`, `info` or `debug` | `info` | The lowest level of message that is logged. |

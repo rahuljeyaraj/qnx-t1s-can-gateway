@@ -16,22 +16,20 @@ use QNX headers.
         |  can0: CAN_RAW socket                 |  lan865x0: BPF device
         |                                       |  (or UDP port 17220)
  +------v---------------------------------------v-------------------+
- | process      args, configuration file, select() loop, signals    |  QNX
- | CAN port     open and bind, read and write, errors, reopen       |  QNX
- | T1S port     BPF (EtherType 0x22F0) or UDP, reopen               |  QNX
- | platform     clock, log, health checks                           |  QNX
+ | src/gw_main.c  process: select() loop, signals, reload           |  QNX
+ | src/gw_can.c   CAN port: SocketCAN raw socket, error frames      |  QNX
+ | src/gw_eth.c   T1S port: BPF (0x22F0) or UDP; local feed         |  QNX
+ | src/gw_qnx.c   clock, slog2 log, io-sock choice, signals         |  QNX
  +------------------------- struct gw_env --------------------------+
- | src/gw.c     gateway core: bus states, dispatch, timers, status  |  C99
- | src/route.c  routing table: match, rewrite, map, rate, timeout   |  C99
- | src/conf.c   configuration parser                                |  C99
- | src/acf.c    IEEE 1722 NTSCF and ACF CAN codec                   |  C99
+ | src/gw.c       core: bus states, dispatch, timers, status        |  C99
+ | src/route.c    routing: match, rewrite, map, rate, timeout       |  C99
+ | src/conf.c     configuration parser                              |  C99
+ | src/acf.c      IEEE 1722 NTSCF and ACF CAN codec                 |  C99
  +------------------------------------------------------------------+
    tests/: the C99 layers on the host, with a fake two-bus bench
    in place of the ports
 ```
 
-The CAN and 10BASE-T1S ports and the process loop are being written;
-for now `t1s-gateway` only reads and checks its configuration file.
 
 ## Layers
 
@@ -57,11 +55,39 @@ are up. It keeps a state for each bus (down, up, or error passive for
 CAN), counts what happens to every frame, sends the gateway status
 frame, and tells the process loop when its next timer is due.
 
-**Ports and process** (QNX only). The CAN port uses a SocketCAN raw
-socket; the 10BASE-T1S port uses BPF on the interface, or a UDP socket.
-Each runs in its own io-sock instance, so either stack can stop and come
-back while the other bus keeps working. One `select()` waits on both,
-with the core's next timer as its timeout.
+**Ports and process** (QNX only).
+
+- The **CAN port** (`src/gw_can.c`) uses a SocketCAN raw socket bound
+  to one interface, with CAN FD frames on and the error frames for
+  bus-off, restart, error passive and missing acknowledgements. Bus-off
+  takes the bus down until the controller restarts; error passive is a
+  state of its own in which frames are still sent. Our own frames never
+  come back to the socket, but other programs on the machine see them.
+- The **10BASE-T1S port** (`src/gw_eth.c`) writes each frame as one
+  Ethernet frame to the BPF device of its io-sock instance, and reads
+  only frames from other nodes, filtered by EtherType in BPF. In UDP
+  mode it uses a socket on port 17220. It drops ACF messages for
+  another `can_bus_id`, and marks packets with our MAC address or our
+  `stream_id` as our own. The same file sends the local feed.
+- The **platform** (`src/gw_qnx.c`) gives the clock, the log (slog2,
+  and stderr), the choice of io-sock instance for each socket (`SOCK`
+  set around the `socket()` call), and a pipe that turns signals into
+  something `select()` can wait for.
+- The **process** (`src/gw_main.c`) runs one `select()` loop over the
+  CAN socket, the 10BASE-T1S descriptor and the signal pipe, with the
+  sooner of the core's next timer and the next try to reopen a port as
+  its timeout.
+
+Each bus can run in its own io-sock instance, so either stack can stop
+and come back while the other bus keeps working. A port never closes
+itself and never calls the core: when a read or a write shows that its
+interface or its instance has gone, it keeps the error, and the loop
+closes the port after the core's call has returned, reports the bus as
+down, and tries to open it again every `reopen` milliseconds.
+
+`gw-inject` (`tools/gw-inject.c`) is built from the same 10BASE-T1S port
+and codec. [testing.md](testing.md) uses it to test the gateway on the
+target without another node.
 
 ## The seam between the core and the platform
 
