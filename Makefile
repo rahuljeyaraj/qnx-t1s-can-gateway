@@ -38,7 +38,7 @@ VERSION	:= $(shell sed -n 's/^.*GW_VERSION "\(.*\)".*$$/\1/p' src/version.h)
 #   PORT  portable C99 (codec, configuration, routing, core); only
 #         standard C headers, also built by the host tests
 QNX_SRCS = src/gw_main.c
-PORT_SRCS = src/acf.c
+PORT_SRCS = src/acf.c src/route.c
 
 QNX_CFLAGS = -std=gnu11 -Wall -Wextra -Werror -I$(SOCKETCAN_INC)
 PORT_CFLAGS = -std=c99 -Wall -Wextra -Werror
