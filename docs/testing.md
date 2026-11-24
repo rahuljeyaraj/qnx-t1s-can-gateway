@@ -140,3 +140,9 @@ With `udp.conf`, `can-read` as above, and the local feed printed by
 |---|---|
 | `SOCK=/can ifconfig vcan0 down` (root) | the log shows `can: vcan0: Network is down; closing` and `can: up -> down` |
 | then `SOCK=/can ifconfig vcan0 up` | the log shows `can: vcan0: open` and `can: down -> up`; frames are routed again |
+| the same with `status_interval 0` and no traffic | the same lines, within `reopen` milliseconds: the health check finds the interface down without a frame to send |
+| `SOCK=/alt ifconfig lan865x0 down`, then `up` (root) | `t1s: lan865x0: Network is down; closing` and `t1s: up -> down`; after `up`, `t1s: lan865x0: open` and `t1s: down -> up` |
+
+Stopping an io-sock instance and the gateway itself are checked with
+the service set-up, where `plms` starts them again: see "Running as a
+service" in [usage.md](usage.md#checks).

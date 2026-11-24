@@ -53,8 +53,8 @@ repository contains no QNX files, and releases are source only.
 ## Usage
 
 [docs/usage.md](docs/usage.md) describes the command line, running on
-the Raspberry Pi, the configuration file, the demo configuration and
-the counters. [docs/testing.md](docs/testing.md) shows how to test on
+the Raspberry Pi, running as a service under `plms` without root, the
+configuration file, the demo configuration and the counters. [docs/testing.md](docs/testing.md) shows how to test on
 the target with a virtual CAN interface and the `gw-inject` tool.
 [docs/architecture.md](docs/architecture.md) shows how the gateway is
 built and the path a frame takes.

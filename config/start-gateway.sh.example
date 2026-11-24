@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Starts t1s-gateway once both io-sock instances are up, as the user
+# GW_USER. Run it as root: by hand, or as the command of the plms
+# component t1s_gateway (config/plms.conf.example), which starts it
+# again whenever the gateway ends. docs/usage.md describes the setup.
+
+# Directory with t1s-gateway and its configuration file.
+D=/data/t1s-gateway
+CONF=$D/gateway.conf
+# The user the gateway runs as. It needs no root: only the BPF device's
+# access list below.
+GW_USER=qnxuser
+# The CAN instance's socket node and the 10BASE-T1S instance's BPF
+# device, as can_sock and t1s_bpf in the configuration file name them.
+CAN_NODE=/can/dev/socket
+T1S_BPF=/alt/dev/bpf
+
+for p in $CAN_NODE $T1S_BPF; do
+	if ! waitfor $p 30; then
+		echo "start-gateway: $p did not appear" >&2
+		exit 1
+	fi
+done
+
+# io-sock creates the BPF device for root only, each time the instance
+# starts. The t1s_sock component sets the access list again after every
+# restart of the instance; this covers a start without plms.
+if ! setfacl -m u:$GW_USER:rw $T1S_BPF; then
+	echo "start-gateway: setfacl on $T1S_BPF failed" >&2
+	exit 1
+fi
+
+# "on -u" runs the gateway in this process, so plms watches the gateway
+# itself.
+exec on -u $GW_USER $D/t1s-gateway -c $CONF
