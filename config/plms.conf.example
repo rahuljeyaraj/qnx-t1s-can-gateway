@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+// SPDX-License-Identifier: Apache-2.0
+//
+// plms configuration that runs the gateway and its two io-sock instances
+// as services, each started again when it ends. Check it with
+// "plms -d <this file>"; start all three as root with
+// "plms -s gateway <this file>".
+//
+// /data/t1s-gateway is the directory with the gateway, its start script
+// (config/start-gateway.sh.example), the drivers and the configuration
+// files; change it in every line that names it. docs/usage.md describes
+// each setting.
+//
+// The CAN instance runs the virtual CAN interface vcan0, as in
+// docs/testing.md. For a CAN board, load its driver in place of
+// devs-can-vcan.so and leave out the tasks "vcan" and "mtu".
+
+component "can_sock" {
+    task "main" {
+        // QNX's SocketCAN module and a CAN driver, from qnx/socketcan.
+        command = "/system/bin/io-sock"
+        args = "-m /data/t1s-gateway/mods-can.so -d /data/t1s-gateway/devs-can-vcan.so -o prefix=/can"
+        exec()
+    }
+    task "vcan" {
+        command = "/system/bin/ifconfig"
+        args = "vcan0 create up"
+        env = ["SOCK=/can"]
+        waitfor_pathname("/can/dev/socket", 100, 5000)
+        exec_expect_exit(0, 5000)
+    }
+    task "mtu" {
+        // CAN FD frames need the CAN FD MTU.
+        command = "/system/bin/ifconfig"
+        args = "vcan0 mtu 72"
+        env = ["SOCK=/can"]
+        exec_expect_exit(0, 5000)
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 5
+        wait_time = 500
+    }
+    start_sequence = ["main", "vcan", "mtu"]
+}
+
+component "t1s_sock" {
+    task "main" {
+        // The 10BASE-T1S driver from qnx-t1s and its configuration.
+        command = "/system/bin/io-sock"
+        args = "-o prefix=/alt,config=/data/t1s-gateway/lan865x.conf -d /data/t1s-gateway/devs-lan865x.so"
+        exec()
+    }
+    task "addr" {
+        // An address is needed only for t1s_mode udp.
+        command = "/system/bin/ifconfig"
+        args = "lan865x0 192.0.2.1/24 up"
+        env = ["SOCK=/alt"]
+        waitfor_pathname("/alt/dev/socket", 100, 5000)
+        exec_expect_exit(0, 5000)
+    }
+    task "acl" {
+        // A new instance creates its BPF device for root only: let the
+        // gateway's user (uid 1000, qnxuser) use it again. The gateway
+        // keeps running and opens the device once it may.
+        command = "/proc/boot/setfacl"
+        args = "-m u:1000:rw /alt/dev/bpf"
+        waitfor_pathname("/alt/dev/bpf", 100, 5000)
+        exec_expect_exit(0, 5000)
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 5
+        wait_time = 500
+    }
+    start_sequence = ["main", "addr", "acl"]
+}
+
+component "t1s_gateway" {
+    task "main" {
+        // Runs as root, waits for both instances, sets the BPF device's
+        // access list and runs the gateway as qnxuser in its place.
+        command = "/data/t1s-gateway/start-gateway.sh"
+        exec()
+    }
+    task "recovery" {
+        // Start the gateway again whenever it ends. A configuration
+        // error ends it at once each time, so plms gives up after
+        // max_tries.
+        repair = "RESTART"
+        max_tries = 5
+        wait_time = 500
+    }
+    start_sequence = ["main"]
+}
+
+module "gateway" {
+    "can_sock"
+    "t1s_sock"
+    "t1s_gateway"
+}

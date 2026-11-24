@@ -59,7 +59,29 @@ start-up, or a read or a write shows that its interface or its io-sock
 instance has gone (for example after `ifconfig vcan0 down`), the gateway
 logs it once, reports the bus as down, and tries to open it again every
 `reopen` milliseconds. Frames for a bus that is down are counted and
-dropped (`drop_down`); the other bus keeps working.
+dropped (`drop_down`), not kept for later; the other bus keeps working.
+
+A quiet bus has no reads or writes that could fail, so every `reopen`
+milliseconds the gateway also checks each open bus:
+
+| Bus | Check | Fails when |
+|---|---|---|
+| CAN | `SIOCGCANDEVINFO` on the socket | the interface is down (`IFF_UP` clear), or the interface or its io-sock instance has gone |
+| 10BASE-T1S, raw Ethernet | `BIOCGBLEN` on the BPF device; `SIOCGIFFLAGS` and `SIOCGIFMEDIA` on the interface | the instance has gone, the interface is down, or its driver reports no carrier |
+| 10BASE-T1S, UDP | `getsockname()` on the socket; the same interface checks if `t1s` names one | the same |
+
+The log names the cause:
+
+| Log message | Cause |
+|---|---|
+| `can: vcan0: Network is down; closing` | the interface was taken down |
+| `can: vcan0: Bad file descriptor; closing` | the io-sock instance has gone |
+| `t1s: lan865x0: cannot open: Permission denied; trying every 1000 ms` | the BPF device is back, but not yet open to the gateway's user (see [Which user it runs as](#which-user-it-runs-as)) |
+| `can: vcan0: cannot open: No such device or address; …` | the instance is there, but the interface is not (yet) |
+
+The 10BASE-T1S driver from qnx-t1s reports carrier from the chip's
+state: with PLCA off, carrier stays on as long as the chip works, also
+with no cable on the bus.
 
 ## Running on the Raspberry Pi
 
@@ -88,6 +110,8 @@ As root:
    ```sh
    setfacl -m u:<user>:rw /alt/dev/bpf
    ```
+   [config/start-gateway.sh.example](../config/start-gateway.sh.example)
+   does this step and starts the gateway as that user.
 
 Then, as that user:
 
@@ -107,6 +131,80 @@ The CAN socket needs no root. Starting io-sock, `ifconfig` and
 
 [testing.md](testing.md) shows how to test with a virtual CAN
 interface and no other 10BASE-T1S node.
+
+## Running as a service
+
+QNX's process launcher and monitor, `plms`, can run the gateway and both
+io-sock instances, and start each again when it ends.
+[config/plms.conf.example](../config/plms.conf.example) has one
+component for each, in one module:
+
+| Component | Runs | Then | When it ends |
+|---|---|---|---|
+| `can_sock` | io-sock `/can` with the SocketCAN module and a CAN driver | creates `vcan0` (for tests; not for a CAN board) | started again, with its tasks |
+| `t1s_sock` | io-sock `/alt` with the 10BASE-T1S driver | sets the address, then the BPF device's access list (task `acl`) | started again, with its tasks |
+| `t1s_gateway` | [config/start-gateway.sh.example](../config/start-gateway.sh.example) | waits for `/can/dev/socket` and `/alt/dev/bpf`, sets the access list, and runs the gateway as `qnxuser` | started again |
+
+Copy the programs, drivers and files to one directory, change the paths
+in both examples to it, and start the module as root:
+
+```sh
+plms -d plms.conf            # check the file
+plms -s gateway plms.conf
+```
+
+`plms` and its library `libplms.so.1` are part of the QNX SDP; copy them
+to the target if its image does not have them. Killing `plms` leaves
+the processes it started running; stop them by their process IDs.
+
+The gateway does not need to start again when an io-sock instance does:
+it closes the bus, and opens it again once the instance is back. The
+start script is the component's command and runs the gateway in its own
+process (`exec on -u`), so `plms` watches the gateway itself. A
+configuration error ends the gateway at once each time, so `plms` gives
+up after `max_tries`; `slog2info -b t1s_gateway` shows the error.
+
+### Which user it runs as
+
+The gateway runs as `qnxuser` (uid 1000 on the Raspberry Pi image). It
+needs root for nothing of its own: CAN sockets, UDP sockets and the
+local feed work for any user, and the BPF device works for any user
+that its access list names. Root is needed only for the set-up around
+it:
+
+| Step | Needs root | Done by |
+|---|---|---|
+| start io-sock | yes | `can_sock`, `t1s_sock` |
+| `ifconfig vcan0 create`, `mtu 72`, the 10BASE-T1S address | yes | `can_sock`, `t1s_sock` |
+| `setfacl` on `/alt/dev/bpf` | yes | `t1s_sock` task `acl`, after every start of `/alt`; the start script, before each start of the gateway |
+| run the gateway | no | the start script, with `on -u qnxuser` |
+
+io-sock makes a new BPF device, for root only, whenever `/alt` starts.
+That is why the access list is set in `t1s_sock`: the gateway keeps
+running across a restart of `/alt` and needs the device open to it
+again. Until then it logs `Permission denied` once and keeps trying.
+To use another user, change `GW_USER` in the script and the uid in the
+`acl` task.
+
+### Checks
+
+With the module running, `can_sock` on `vcan0`, the demo configuration,
+`CHASSIS_SPEED` written to `vcan0` in a loop, and (with `t1s_mode udp`)
+`CABIN_STALK` sent with `gw-inject` in a loop, as in
+[testing.md](testing.md):
+
+| Action (root) | Pass |
+|---|---|
+| `pidin -p <gateway pid> -f anUW` | the gateway runs as uid 1000 |
+| `SOCK=/can ifconfig vcan0 down`, then `up` | `can: up -> down`; status frames on 10BASE-T1S say CAN is down, and the 10BASE-T1S side keeps working; after `up`, `can: down -> up` and frames from CAN arrive on 10BASE-T1S again |
+| `kill -9 <pid of the /can io-sock>` | `can: vcan0: Bad file descriptor; closing`; `plms` starts `/can` again and creates `vcan0`; `can: down -> up` without a restart of the gateway |
+| `kill -9 <pid of the /alt io-sock>` | `t1s: …: Bad file descriptor; closing`; status frames on CAN say 10BASE-T1S is down; `plms` starts `/alt` again and runs `addr` and `acl`; `t1s: down -> up` without a restart of the gateway |
+| `SOCK=/alt ifconfig lan865x0 down`, then `up` | `t1s: up -> down`, CAN keeps working; after `up`, `t1s: down -> up` |
+| `kill -SEGV <pid of t1s-gateway>` | `plms` starts it again, as uid 1000; both buses come up, routes and status frames resume |
+| add a line `bogus 1` to the file, then `kill -HUP <pid>` | the error in the log; the configuration in use stays, and frames are still routed |
+
+The same checks pass with `status_interval 0` and no traffic: the health
+checks find each fault without a frame to send.
 
 ## The configuration file
 

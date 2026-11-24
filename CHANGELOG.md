@@ -38,5 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `t1s-gateway` checks each bus every `reopen` milliseconds, so it also
   finds an interface that was taken down, a 10BASE-T1S interface without
   carrier, or an io-sock instance that stopped while the bus was quiet.
+- An example start script and `plms` configuration that run the
+  gateway as a service, as a user without root, together with its two
+  io-sock instances, each started again when it ends.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
