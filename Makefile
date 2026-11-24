@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds the gateway t1s-gateway and the test tool gw-inject for QNX SDP
-# 8.0 (aarch64le) with qcc.
+# 8.0 (aarch64le) with qcc, and runs the host unit tests. See
+# docs/build.md.
 #
 #   make          build build/aarch64le/t1s-gateway and
 #                 build/aarch64le/gw-inject (needs the SDP environment,
 #                 source <sdp>/qnxsdp-env.sh, and SOCKETCAN_INC)
+#   make check    build and run the host tests (gcc, no SDP needed)
 #   make clean    remove build/
 #   make help     list the targets
 
@@ -56,12 +58,12 @@ INJECT_OBJS = $(OUT)/gw-inject.o $(PORT_OBJS)
 OBJS	= $(GATEWAY_OBJS) $(OUT)/gw-inject.o
 
 .DEFAULT_GOAL = all
-.PHONY: all clean help
+.PHONY: all check clean help
 # qcc can leave a partial object behind when the compiler fails.
 .DELETE_ON_ERROR:
 
-# Goals that run qcc. clean and help work without the SDP.
-QCC_GOALS = $(filter-out clean help,$(or $(MAKECMDGOALS),all))
+# Goals that run qcc. check, clean and help work without the SDP.
+QCC_GOALS = $(filter-out check clean help,$(or $(MAKECMDGOALS),all))
 
 ifneq ($(QCC_GOALS),)
 ifeq ($(QNX_TARGET),)
@@ -100,6 +102,9 @@ $(PORT_OBJS): $(OUT)/%.o: src/%.c | $(OUT)
 $(OUT):
 	mkdir -p $@
 
+check:
+	$(MAKE) -C tests check
+
 clean:
 	rm -rf build
 
@@ -107,6 +112,7 @@ help:
 	@echo "Targets:"
 	@echo "  all    build $(GATEWAY) and $(INJECT)"
 	@echo "         (default; needs the QNX SDP and SOCKETCAN_INC)"
+	@echo "  check  build and run the host tests (needs gcc)"
 	@echo "  clean  remove build/"
 
 # Header dependencies from the last qcc build. Read only for qcc goals: on
