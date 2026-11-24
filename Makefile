@@ -54,8 +54,10 @@ LDLIBS	= -lsocket -lslog2
 QNX_OBJS = $(QNX_SRCS:src/%.c=$(OUT)/%.o)
 PORT_OBJS = $(PORT_SRCS:src/%.c=$(OUT)/%.o)
 GATEWAY_OBJS = $(QNX_OBJS) $(PORT_OBJS)
-# The tool shares the portable code, but not the gateway's process code.
-INJECT_OBJS = $(OUT)/gw-inject.o $(PORT_OBJS)
+# The tool shares the portable code and the 10BASE-T1S port, but not the
+# gateway's process code or the CAN port.
+INJECT_OBJS = $(OUT)/gw-inject.o $(OUT)/gw_eth.o $(OUT)/gw_qnx.o \
+	      $(PORT_OBJS)
 OBJS	= $(GATEWAY_OBJS) $(OUT)/gw-inject.o
 
 .DEFAULT_GOAL = all
