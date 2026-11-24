@@ -5,7 +5,8 @@
 # GNU make, no QNX SDP.
 #
 #   make check
-#   make check CC=gcc CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -g"
+#   make check CC=gcc CFLAGS="-Wall -Wextra -Werror -g \
+#       -fsanitize=address,undefined -fno-sanitize-recover=all"
 #   make pcap     write the golden IEEE 1722 frames to
 #                 build/host/acf-golden.pcap, for Wireshark
 
