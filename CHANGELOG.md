@@ -26,5 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frames, and send a fixed frame when its source goes quiet.
   `t1s-gateway -c` checks the file and reports the first error with its
   line number.
+- `t1s-gateway` forwards frames between a SocketCAN interface and a
+  10BASE-T1S interface by the routing table: raw Ethernet through BPF,
+  or UDP, with each bus in its own io-sock instance if wanted, and a
+  copy of chosen frames to a local UDP port. It logs to slog2, reads
+  its file again on SIGHUP, logs its counters on SIGTERM, and opens a
+  bus again when it comes back. `-n` prints the configuration as read,
+  `-v` also logs to stderr, `-V` prints the version.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
