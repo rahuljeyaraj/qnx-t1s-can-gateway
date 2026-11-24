@@ -232,7 +232,7 @@ CI runs on every pull request and every push to `main`:
 | format | clang-format 18.1.8 `--dry-run --Werror` on changed C files, or on all of them when `.clang-format` or the clang-format release changes |
 | licence | `reuse lint` |
 | commits | subject format, body present, `Signed-off-by:` present, no `fixup!` or `WIP` |
-| host-tests | `make check` with gcc and the address and undefined-behaviour sanitizers (from the first code commit on) |
+| host-tests | `make check` with gcc and the address and undefined-behaviour sanitizers |
 | spelling | `codespell` |
 
 CI cannot build the gateway, because the QNX SDP is not available on
