@@ -12,4 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Build system for the `t1s-gateway` program and the `gw-inject` test
+  tool.
+
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
