@@ -33,5 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its file again on SIGHUP, logs its counters on SIGTERM, and opens a
   bus again when it comes back. `-n` prints the configuration as read,
   `-v` also logs to stderr, `-V` prints the version.
+- `gw-inject`, a test tool that sends and receives IEEE 1722 ACF CAN
+  messages over raw Ethernet or UDP.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
