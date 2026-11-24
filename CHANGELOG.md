@@ -16,5 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Build system for the `t1s-gateway` program and the `gw-inject` test
   tool.
+- Host unit tests, run in CI.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
