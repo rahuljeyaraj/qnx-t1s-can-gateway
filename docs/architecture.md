@@ -75,15 +75,19 @@ frame, and tells the process loop when its next timer is due.
   something `select()` can wait for.
 - The **process** (`src/gw_main.c`) runs one `select()` loop over the
   CAN socket, the 10BASE-T1S descriptor and the signal pipe, with the
-  sooner of the core's next timer and the next try to reopen a port as
-  its timeout.
+  soonest of the core's next timer, the next try to reopen a port and
+  the next health check as its timeout.
 
 Each bus can run in its own io-sock instance, so either stack can stop
 and come back while the other bus keeps working. A port never closes
 itself and never calls the core: when a read or a write shows that its
 interface or its instance has gone, it keeps the error, and the loop
 closes the port after the core's call has returned, reports the bus as
-down, and tries to open it again every `reopen` milliseconds.
+down, and tries to open it again every `reopen` milliseconds. A quiet
+bus has no read or write to fail, so the loop also runs each port's
+health check (`gw_can_check()`, `gw_eth_check()`: an ioctl on the
+descriptor and the interface's flags and media status) every `reopen`
+milliseconds, and when `select()` reports a bad descriptor.
 
 `gw-inject` (`tools/gw-inject.c`) is built from the same 10BASE-T1S port
 and codec. [testing.md](testing.md) uses it to test the gateway on the

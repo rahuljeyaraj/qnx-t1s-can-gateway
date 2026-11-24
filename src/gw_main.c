@@ -9,9 +9,10 @@
  *
  * One thread runs one select() loop over the CAN socket, the 10BASE-T1S
  * descriptor and the signal pipe. Its timeout is the next timer of the
- * gateway core or the next try to reopen a port. A port that fails is
- * closed and its bus reported down; the loop tries to open it again every
- * "reopen" milliseconds and never exits because of a bus.
+ * gateway core, the next try to reopen a port or the next health check. A
+ * port that fails, on a read, a write or a health check, is closed and
+ * its bus reported down; the loop tries to open it again every "reopen"
+ * milliseconds and never exits because of a bus.
  */
 
 /*
@@ -47,7 +48,6 @@ on an error in the arguments or the configuration file.
 #include <sys/time.h>
 
 #include <errno.h>
-#include <fcntl.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -86,6 +86,8 @@ static struct gw_local local;
 
 /* When closed ports are next tried; 0 = at once. */
 static uint64_t next_open_ms;
+/* When the open ports are next checked. */
+static uint64_t next_check_ms;
 /* The last open error logged for each port, so a run is logged once. */
 static int open_err[GW_BUS_N];
 
@@ -229,6 +231,22 @@ ports_open(const struct gw_conf *c, uint64_t now)
 }
 
 /*
+ * Checks the open ports, if it is time: a quiet bus gives no read or
+ * write that would fail, so an interface taken down or an io-sock
+ * instance that died would otherwise go unnoticed. A port that fails the
+ * check has its error set, and ports_settle() closes it.
+ */
+static void
+ports_check(const struct gw_conf *c, uint64_t now)
+{
+	if (now < next_check_ms)
+		return;
+	gw_can_check(&can);
+	gw_eth_check(&eth);
+	next_check_ms = now + c->reopen_ms;
+}
+
+/*
  * Closes each port that reported a fatal error, then tells the core the
  * state of every bus. Called after anything that may have changed a
  * port: a read, a tick (whose sends may fail), an open. The core is told
@@ -323,15 +341,14 @@ reload(const char *path)
 
 /*
  * select() failed with EBADF: an io-sock instance went away under one of
- * our descriptors. Mark each port whose descriptor no longer works.
+ * our descriptors. The health checks mark each port whose descriptor no
+ * longer works.
  */
 static void
 find_dead(void)
 {
-	if (can.fd != -1 && fcntl(can.fd, F_GETFL) == -1 && errno == EBADF)
-		can.err = EBADF;
-	if (eth.fd != -1 && fcntl(eth.fd, F_GETFL) == -1 && errno == EBADF)
-		eth.err = EBADF;
+	gw_can_check(&can);
+	gw_eth_check(&eth);
 	/* Nothing found: close both rather than fail select() for ever. */
 	if (can.err == 0 && eth.err == 0) {
 		if (can.fd != -1)
@@ -371,6 +388,7 @@ run(const char *path)
 	for (;;) {
 		now = gw_qnx_now_ms();
 		ports_open(&confs[cur], now);
+		ports_check(&confs[cur], now);
 		ports_settle(&confs[cur]);
 		gw_tick(&gw);
 		ports_settle(&confs[cur]);
@@ -378,6 +396,8 @@ run(const char *path)
 		deadline = gw_next_deadline_ms(&gw);
 		if (next_open_ms < deadline)
 			deadline = next_open_ms;
+		if (next_check_ms < deadline)
+			deadline = next_check_ms;
 		now = gw_qnx_now_ms();
 		tvp = NULL;
 		if (deadline != UINT64_MAX) {

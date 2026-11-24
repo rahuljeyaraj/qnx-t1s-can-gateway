@@ -139,6 +139,7 @@ gw_can_open(struct gw_can *c, const char *ifname, const char *sock)
 		goto out_errno;
 
 	c->fd = s;
+	c->ifindex = ifr.ifr_index;
 	c->state = GW_STATE_UP;
 	c->err = 0;
 	c->ctrl = 0;
@@ -160,6 +161,31 @@ gw_can_close(struct gw_can *c)
 	c->fd = -1;
 	c->state = GW_STATE_DOWN;
 	c->err = 0;
+}
+
+/*
+ * Checks that the socket and its interface still work: a quiet bus gives
+ * no read or write that would fail. Asks the CAN module for the
+ * interface's flags (hw/socketcan.h, SIOCGCANDEVINFO): the call fails once
+ * the io-sock instance or the interface has gone, and IFF_UP is clear
+ * after "ifconfig down". Called from the event loop every "reopen"
+ * milliseconds and when select() reports a bad descriptor. Returns 0, or
+ * the error, which is also left in c->err.
+ */
+int
+gw_can_check(struct gw_can *c)
+{
+	can_devinfo_t info;
+
+	if (c->fd == -1 || c->err != 0)
+		return (c->err);
+	memset(&info, 0, sizeof(info));
+	info.ifindex = c->ifindex;
+	if (ioctl(c->fd, SIOCGCANDEVINFO, &info) == -1)
+		c->err = errno != 0 ? errno : EIO;
+	else if ((info.flags & IFF_UP) == 0)
+		c->err = ENETDOWN;
+	return (c->err);
 }
 
 /*
