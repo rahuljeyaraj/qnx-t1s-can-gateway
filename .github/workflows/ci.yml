@@ -140,7 +140,8 @@ jobs:
           skip: ./LICENSE,./LICENSES
 
   # Unit tests for the portable gateway code, built with the host gcc and
-  # run under the address and undefined-behaviour sanitizers.
+  # run under the address and undefined-behaviour sanitizers. Any
+  # sanitizer report stops the test and fails the job.
   host-tests:
     name: host-tests
     runs-on: ubuntu-24.04
@@ -153,4 +154,5 @@ jobs:
         run: >-
           make check
           CC=gcc
-          CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -g"
+          CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined
+          -fno-sanitize-recover=all -g"

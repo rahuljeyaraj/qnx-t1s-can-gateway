@@ -67,5 +67,6 @@ wsl make -C /mnt/c/<path>/qnx-t1s-can-gateway check
 CI runs the same tests with sanitizers:
 
 ```sh
-make check CC=gcc CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -g"
+make check CC=gcc CFLAGS="-Wall -Wextra -Werror -g \
+    -fsanitize=address,undefined -fno-sanitize-recover=all"
 ```
