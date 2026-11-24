@@ -7,8 +7,8 @@
  * t1s-gateway: forwards CAN and CAN FD frames between a CAN bus and a
  * 10BASE-T1S bus by a routing table read from a configuration file.
  *
- * This version checks its arguments and that the configuration file can
- * be opened, then exits. It opens no sockets and routes no frames.
+ * This version reads and checks the configuration file, then exits. It
+ * opens no sockets and routes no frames.
  */
 
 /*
@@ -31,12 +31,11 @@ configuration file.
 #endif
 /* clang-format on */
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 
+#include "conf.h"
 #include "version.h"
 
 #ifndef GW_VERSION
@@ -44,6 +43,17 @@ configuration file.
 #endif
 
     static const char *progname = "t1s-gateway";
+/* Too large for the stack. */
+static struct gw_conf conf;
+
+/* Prints configuration errors and warnings, already "file:line: ...". */
+static void
+conf_msg(void *arg, enum gw_log level, const char *msg)
+{
+	(void)arg;
+	(void)level;
+	fprintf(stderr, "%s: %s\n", progname, msg);
+}
 
 /* The full text is in the use message: "use t1s-gateway". */
 static _Noreturn void
@@ -58,7 +68,6 @@ int
 main(int argc, char **argv)
 {
 	const char *conf_path = NULL;
-	FILE *fp;
 	int ch;
 
 	while ((ch = getopt(argc, argv, "c:v")) != -1) {
@@ -77,16 +86,12 @@ main(int argc, char **argv)
 		usage();
 
 	/*
-	 * Fail at start-up on a file that cannot be read, so that a service
-	 * manager reports the error instead of restarting the gateway.
+	 * Fail at start-up on a file that cannot be read or has an error, so
+	 * that a service manager reports the error instead of restarting the
+	 * gateway.
 	 */
-	fp = fopen(conf_path, "r");
-	if (fp == NULL) {
-		fprintf(stderr, "%s: %s: %s\n", progname, conf_path,
-		    strerror(errno));
+	if (conf_load(&conf, conf_path, conf_msg, NULL) != 0)
 		return (EXIT_FAILURE);
-	}
-	fclose(fp);
 
 	return (EXIT_SUCCESS);
 }
