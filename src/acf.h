@@ -13,8 +13,8 @@
  * Brief messages. All fields are big-endian. docs/wire-format.md draws the
  * layout.
  *
- * Portable C99: standard headers only. The gateway and the node
- * applications both build this file.
+ * Portable C99: standard headers only, so the host tests build it as
+ * well as the gateway and gw-inject.
  */
 
 #ifndef ACF_H

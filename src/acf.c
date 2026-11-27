@@ -120,10 +120,10 @@ frame_ok(const struct gw_frame *f)
  * message, starting at buf (the byte after the EtherType, or after the
  * UDP prefix). Uses and then advances tx->seq.
  *
- * Called from the T1S port and the node applications. Returns the number
- * of bytes written, or 0 if f is not a valid CAN or CAN FD frame (see
- * frame_ok()), tx->can_bus_id does not fit its field, or buflen is too
- * small. ACF_PDU_MAX bytes are always enough.
+ * Called from the T1S port. Returns the number of bytes written, or 0 if
+ * f is not a valid CAN or CAN FD frame (see frame_ok()), tx->can_bus_id
+ * does not fit its field, or buflen is too small. ACF_PDU_MAX bytes are
+ * always enough.
  */
 size_t
 acf_encode(struct acf_tx *tx, const struct gw_frame *f, uint8_t *buf,
@@ -254,8 +254,8 @@ decode_can(const uint8_t *m, size_t mlen, unsigned type, acf_frame_cb_t *cb,
  * Stops at the first malformed message: the messages before it have been
  * passed to cb, none after it.
  *
- * Called from the T1S port and the node applications. Returns ACF_OK, or
- * the first error. Never reads outside buf[0..len).
+ * Called from the T1S port. Returns ACF_OK, or the first error. Never
+ * reads outside buf[0..len).
  */
 enum acf_err
 acf_decode(const uint8_t *buf, size_t len, struct acf_rx_info *info,
