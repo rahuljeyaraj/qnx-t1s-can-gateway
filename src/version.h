@@ -11,6 +11,6 @@
  * the programs print it, the Makefile copies it into the use message, and
  * release tags must match it.
  */
-#define GW_VERSION "0.0.0"
+#define GW_VERSION "0.1.0"
 
 #endif /* GW_VERSION_H */
