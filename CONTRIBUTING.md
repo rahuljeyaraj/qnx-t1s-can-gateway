@@ -236,7 +236,5 @@ CI runs on every pull request and every push to `main`:
 | spelling | `codespell` |
 
 CI cannot build the gateway, because the QNX SDP is not available on
-public CI runners. Nor does it build the Zephyr node applications, which
-need the Zephyr SDK and vendor binaries. The maintainer builds both and
-runs the hardware tests before every release, and the release notes say
-what was tested.
+public CI runners. The maintainer builds it and runs the tests on the
+target before every release, and the release notes say what was tested.

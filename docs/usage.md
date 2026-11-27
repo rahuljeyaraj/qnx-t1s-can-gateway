@@ -146,7 +146,9 @@ component for each, in one module:
 | `t1s_gateway` | [config/start-gateway.sh.example](../config/start-gateway.sh.example) | waits for `/can/dev/socket` and `/alt/dev/bpf`, sets the access list, and runs the gateway as `qnxuser` | started again |
 
 Copy the programs, drivers and files to one directory, change the paths
-in both examples to it, and start the module as root:
+in both examples to it, save the start script as `start-gateway.sh`
+and make it executable (`chmod +x start-gateway.sh`), and start the
+module as root:
 
 ```sh
 plms -d plms.conf            # check the file
@@ -325,8 +327,11 @@ A CAN bus in the error-passive state counts as up.
 
 [config/demo.conf.example](../config/demo.conf.example) sets up the demo
 bench: a cabin node on 10BASE-T1S with a wiper stalk, and a chassis node
-on CAN FD with a wiper servo and a speed knob. The identifiers and
-payloads are this project's own demo catalogue, not a standard:
+on CAN FD with a wiper servo and a speed knob. The nodes' applications
+are not part of this release: any device that sends and receives these
+frames can take their place, and [testing.md](testing.md) uses
+`gw-inject` and QNX's CAN tools. The identifiers and payloads are this
+project's own demo catalogue, not a standard:
 
 | Frame | Identifier | From → to | Bytes |
 |---|---|---|---|
