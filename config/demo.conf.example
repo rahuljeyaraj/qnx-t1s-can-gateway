@@ -22,7 +22,7 @@ log             info
 # Wiper. The cabin node sends the stalk position as CABIN_STALK (0x120,
 # byte 0: 0 off, 1 interval, 2 low, 3 high; byte 1: alive counter). The
 # gateway sends it on as WIPER_CMD (0x220) to the chassis node on CAN FD,
-# and back to the cabin node so its LEDs show the mode the gateway chose.
+# and back to the cabin node so it can show the mode the gateway chose.
 # The map passes the four positions through and drops any other value.
 # If the stalk is silent for 500 ms, WIPER_CMD 00 00 (park) goes out once.
 route stalk

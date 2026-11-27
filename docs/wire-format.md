@@ -9,7 +9,7 @@ The gateway carries CAN and CAN FD frames on the 10BASE-T1S bus in the
 IEEE 1722 format for control data: an NTSCF (non-time-synchronous
 control format) packet holding ACF CAN Brief messages. Any device that
 speaks this format can take part, and Wireshark decodes it. The codec is
-`src/acf.c`; the node applications build the same file.
+`src/acf.c`, plain C99 with no QNX headers.
 
 This page describes the layout in our own words and names the IEEE
 1722-2016 fields, so it can be checked against the standard. It is not a

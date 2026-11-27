@@ -35,7 +35,7 @@ use QNX headers.
 
 **Codec** (`src/acf.c`). Turns one CAN or CAN FD frame into one IEEE
 1722 packet and back. [wire-format.md](wire-format.md) describes the
-bytes. The node applications build the same file.
+bytes. It is plain C99, so it can be built for other devices too.
 
 **Configuration parser** (`src/conf.c`). Reads the file described in
 [usage.md](usage.md) into one structure: the interface settings and the
@@ -125,7 +125,7 @@ chassis node's wiper:
             (ACF CAN Brief)              |        0x220, map,
                                          |        FD + BRS
                                          +--> routing --> T1S port --10BASE-T1S--> cabin node
-                                                  0x220 02 07, classic   (LEDs show the mode)
+                                                  0x220 02 07, classic   (shows the mode)
 ```
 
 1. **Receive.** The 10BASE-T1S port reads an IEEE 1722 packet and the

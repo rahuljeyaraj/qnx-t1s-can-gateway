@@ -1,9 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
 # SPDX-License-Identifier: Apache-2.0
 #
-# Checks that need no QNX SDP. The gateway is built with qcc, the Zephyr
-# node applications with west, and both are tested on hardware by the
-# maintainer before each release.
+# Checks that need no QNX SDP. The gateway is built with qcc and tested
+# on hardware by the maintainer before each release.
 #
 # Actions are pinned to full commit SHAs; the comment names the tag.
 
