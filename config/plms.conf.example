@@ -12,8 +12,10 @@
 // each setting.
 //
 // The CAN instance runs the virtual CAN interface vcan0, as in
-// docs/testing.md. For a CAN board, load its driver in place of
-// devs-can-vcan.so and leave out the tasks "vcan" and "mtu".
+// docs/testing.md. For a CAN board, use the can_sock component in
+// docs/usage.md ("A CAN board") instead: it loads the board's driver and
+// runs config/can-setup.sh.example in place of the tasks "vcan" and
+// "mtu".
 
 component "can_sock" {
     task "main" {
