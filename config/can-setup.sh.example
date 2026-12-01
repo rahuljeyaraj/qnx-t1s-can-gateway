@@ -1,0 +1,53 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Sets the bit timing of a CAN board's interface and brings it up. Run it
+# as root after every start of the CAN io-sock instance: by hand, or as
+# the task "board" of the plms component can_sock
+# (config/plms.conf.example). A new instance starts with the driver's own
+# timing, so the timing is set again each time. docs/usage.md describes
+# the setup.
+#
+# Every node on a CAN bus must use the same bit timing. The CAN FD driver
+# picks its own sample points (87.5 % nominal, 75 % data) and a small
+# synchronisation jump width (SJW) when it is given only bit rates, and
+# with those the Pi did not read the frames of the demo's chassis node.
+# These values are the chassis node's (nodes/chassis/src/main.cpp): a
+# 40 MHz clock with a prescaler of 1, 500 kbit/s nominal in 80 time
+# quanta and 2 Mbit/s data in 20, both sampled at 80 %, with the largest
+# SJW each phase allows. Change them on every node at once.
+
+# The CAN instance's prefix and the board's interface.
+CAN_SOCK=/can
+IF=can0
+# Directory with canctrl from qnx/socketcan.
+D=/data/t1s-gateway
+
+# Nominal phase: 1 + 31 + 32 + 16 = 80 time quanta of 25 ns.
+NOMINAL=bitrate=500000,sample_point=800,prop_seg=31,phase_seg1=32,phase_seg2=16,sjw=16,brp=1
+# Data phase: 1 + 7 + 8 + 4 = 20 time quanta of 25 ns.
+DATA=bitrate=2000000,sample_point=800,prop_seg=7,phase_seg1=8,phase_seg2=4,sjw=4,brp=1
+
+export SOCK=$CAN_SOCK
+
+if ! waitfor $CAN_SOCK/dev/socket 30; then
+	echo "can-setup: $CAN_SOCK/dev/socket did not appear" >&2
+	exit 1
+fi
+
+# The driver takes a new timing only while the interface is down. It
+# needs all six values or none: with none it calculates its own.
+ifconfig $IF down
+if ! $D/canctrl $IF timing:$NOMINAL; then
+	echo "can-setup: $IF: setting the nominal bit timing failed" >&2
+	exit 1
+fi
+if ! $D/canctrl $IF dtiming:$DATA; then
+	echo "can-setup: $IF: setting the data bit timing failed" >&2
+	exit 1
+fi
+if ! ifconfig $IF up; then
+	echo "can-setup: $IF: ifconfig up failed" >&2
+	exit 1
+fi

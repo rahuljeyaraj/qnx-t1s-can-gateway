@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Configuration of the CAN io-sock instance for one Microchip MCP2518FD
+# board (Soldered 333020, 40 MHz crystal) on the Raspberry Pi: SPI0 chip
+# select 0 and its INT pin on GPIO25. Pass it to io-sock with
+# "-o prefix=/can,config=<this file>". The bit rates here only start the
+# interface; config/can-setup.sh.example then sets the full bit timing
+# that every node on the bus shares. docs/usage.md describes the setup.
+hint.mcp25xxfd.0.dev="/dev/io-spi/spi0/dev0"
+hint.mcp25xxfd.0.gpio="25"
+hint.mcp25xxfd.0.bps="500000"
+hint.mcp25xxfd.0.dbps="2000000"
+hint.mcp25xxfd.0.fd="on"
