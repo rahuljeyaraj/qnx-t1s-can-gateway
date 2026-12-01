@@ -61,7 +61,7 @@ Tested with:
 |---|---|
 | OS | QNX SDP 8.0 and the QNX SDP 8.0 Quick Start Target Image for the Raspberry Pi 4 |
 | Board | Raspberry Pi 4 Model B |
-| CAN | QNX's SocketCAN module (`mods-can.so`, as supplied in qnx/socketcan) and its virtual CAN interface (`devs-can-vcan.so`); the gateway built against the header at commit `6e86ea4`; no CAN board yet |
+| CAN | QNX's SocketCAN module (`mods-can.so`, as supplied in qnx/socketcan) and its virtual CAN interface (`devs-can-vcan.so`); the gateway built against the header at commit `6e86ea4`. A Soldered 333020 board (MCP2518FD) with `can-mcp25xxfd` at the same commit, set up as in [docs/usage.md](docs/usage.md) "A CAN board", exchanging CAN FD frames with the demo's chassis node; the gateway itself not yet run on it |
 | 10BASE-T1S | MikroElektronika Two-Wire ETH Click (MIKROE-5543) on the Pi, with a development build of `devs-lan865x` from qnx-t1s; no other node on the bus |
 | Captures | Wireshark 4.6 |
 | Host tests | gcc, plain and with the address and undefined-behaviour sanitizers |

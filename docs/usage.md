@@ -132,6 +132,76 @@ The CAN socket needs no root. Starting io-sock, `ifconfig` and
 [testing.md](testing.md) shows how to test with a virtual CAN
 interface and no other 10BASE-T1S node.
 
+### A CAN board
+
+The CAN board is a Microchip MCP2518FD (the Soldered 333020, with a
+40 MHz crystal) on SPI0 chip select 0, with its INT pin on GPIO25. It
+runs under `can-mcp25xxfd` from qnx/socketcan. Three things set it up.
+
+1. **The SPI device.** The chip needs SPI mode 0 with 8-bit words. The
+   Pi's `spi.conf` sets bus 0 `dev0` differently, and the driver does not
+   change it. Give `dev0` `cpha=0`, `cpol=0`, `word_width=8` and
+   `bit_order=msb`, with a clock of 4 MHz to start, and start
+   `spi-bcm2711` with that file. The 10BASE-T1S driver sets its own mode
+   on `dev1`, so `dev1` stays as it is.
+2. **The CAN instance.** Start io-sock with
+   [config/can.conf.example](../config/can.conf.example):
+   ```sh
+   io-sock -m <dir>/mods-can.so -d <dir>/devs-can-mcp25xxfd.so -o prefix=/can,config=<dir>/can.conf
+   ```
+3. **The bit timing.** Run
+   [config/can-setup.sh.example](../config/can-setup.sh.example) as root
+   after every start of the instance. It sets the bit timing on `can0`
+   and brings it up.
+
+Every node on a CAN bus must use the same bit timing. Given only bit
+rates, the driver picks its own sample points (87.5 % nominal, 75 %
+data) and a small synchronisation jump width (SJW). With those, the Pi
+did not read the frames of the demo's chassis node, while the chassis
+node read the Pi's. The script sets the chassis node's timing on the
+Pi: 500 kbit/s nominal and 2 Mbit/s data, both sampled at 80 %, with
+the largest SJW each phase allows. With it, frames pass both ways. To
+change the timing, change it in the script and on every node at once.
+
+A new instance starts with the driver's own timing. So under `plms`,
+the script is a task of `can_sock`, in place of the tasks `vcan` and
+`mtu` of [config/plms.conf.example](../config/plms.conf.example):
+
+```
+component "can_sock" {
+    task "main" {
+        // QNX's SocketCAN module and the MCP2518FD driver, from
+        // qnx/socketcan, with the board's configuration.
+        command = "/system/bin/io-sock"
+        args = "-m /data/t1s-gateway/mods-can.so -d /data/t1s-gateway/devs-can-mcp25xxfd.so -o prefix=/can,config=/data/t1s-gateway/can.conf"
+        exec()
+    }
+    task "board" {
+        // The bit timing that every node on the bus shares, then up.
+        command = "/data/t1s-gateway/can-setup.sh"
+        waitfor_pathname("/can/dev/socket", 100, 5000)
+        exec_expect_exit(0, 5000)
+    }
+    task "recovery" {
+        repair = "RESTART"
+        max_tries = 5
+        wait_time = 500
+    }
+    start_sequence = ["main", "board"]
+}
+```
+
+`canctrl`, which the script runs, is built from qnx/socketcan along
+with the driver. Copy it to the same directory. `plms` needs the
+configuration file's path to be absolute.
+
+| Check (root) | Pass |
+|---|---|
+| `can-setup.sh` | exit status 0; `SOCK=/can ifconfig can0` shows `UP,RUNNING` and `mtu 72` |
+| `SOCK=/can canctrl can0 timing` and `dtiming` | `sample_point = 800`, with `sjw = 16` nominal and `sjw = 4` data |
+| frames from another node | `SOCK=/can can-read --fd can0` prints them |
+| `kill -9 <pid of the /can io-sock>` under `plms` | `plms` starts `/can` again, runs `board`, and frames arrive again |
+
 ## Running as a service
 
 QNX's process launcher and monitor, `plms`, can run the gateway and both
