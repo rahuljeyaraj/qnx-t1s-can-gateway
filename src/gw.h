@@ -10,9 +10,10 @@
  * down (nothing is queued for later), sends the gateway status frame,
  * and runs the routing table's timers.
  *
- * The core is single-threaded and does no I/O of its own: struct gw_env
- * gives it a send function, a clock and a log. The QNX process provides
- * them in the gateway, and the test bench on the host.
+ * The core does no I/O of its own: struct gw_env gives it a send
+ * function, a clock and a log. The QNX process provides them in the
+ * gateway, and the test bench on the host. The core has no lock: its
+ * caller makes sure that one call at a time runs.
  *
  * Portable C99: standard headers only.
  */
@@ -85,6 +86,8 @@ void gw_input(struct gw *gw, enum gw_bus bus, const struct gw_frame *f,
     bool from_self);
 void gw_bus_state(struct gw *gw, enum gw_bus bus, enum gw_state state);
 void gw_tick(struct gw *gw);
+uint8_t gw_bus_up(const struct gw *gw);
+int gw_send(struct gw *gw, enum gw_bus bus, const struct gw_frame *f);
 uint64_t gw_next_deadline_ms(const struct gw *gw);
 void gw_dump(const struct gw *gw);
 const char *gw_state_name(enum gw_state state);

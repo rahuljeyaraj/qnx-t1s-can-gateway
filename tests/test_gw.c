@@ -249,6 +249,61 @@ test_send_error(void)
 	T_EQ_U32(gw.st[GW_BUS_CAN].tx, 1);
 }
 
+/*
+ * A frame from a local process goes straight to its bus, whatever the
+ * routes say, and is counted there; a bus that is down refuses it.
+ */
+static void
+test_send_direct(void)
+{
+	struct gw_frame f = frame(0x240, 1);
+
+	if (!start(ROUTE_A))
+		return;
+	T_EQ_U32(gw_send(&gw, GW_BUS_CAN, &f), ENETDOWN);
+	T_EQ_U32(gw.st[GW_BUS_CAN].drop_down, 1);
+	T_EQ_U32(fk.nsent, 0);
+
+	all_up();
+	T_EQ_U32(gw_send(&gw, GW_BUS_CAN, &f), 0);
+	f.id = 0x230;
+	T_EQ_U32(gw_send(&gw, GW_BUS_T1S, &f), 0);
+	T_EQ_U32(fk.nsent, 2);
+	T_EQ_U32(fk.bus[0], GW_BUS_CAN);
+	T_EQ_U32(fk.sent[0].id, 0x240);
+	T_EQ_U32(fk.bus[1], GW_BUS_T1S);
+	T_EQ_U32(fk.sent[1].id, 0x230);
+	T_EQ_U32(gw.st[GW_BUS_CAN].tx, 1);
+	T_EQ_U32(gw.st[GW_BUS_T1S].tx, 1);
+	/* No route saw them. */
+	T_EQ_U32(conf.routes[0].st.in, 0);
+
+	fk.fail[GW_BUS_CAN] = ENOBUFS;
+	T_EQ_U32(gw_send(&gw, GW_BUS_CAN, &f), ENOBUFS);
+	T_EQ_U32(gw.st[GW_BUS_CAN].drop_send, 1);
+	T_EQ_U32(gw_send(&gw, GW_BUS_N, &f), EINVAL);
+}
+
+/* The bus bits follow the bus states; error passive counts as up. */
+static void
+test_bus_up(void)
+{
+	if (!start(ROUTE_A))
+		return;
+	T_EQ_U32(gw_bus_up(&gw), 0);
+	gw_bus_state(&gw, GW_BUS_CAN, GW_STATE_UP);
+	T_EQ_U32(gw_bus_up(&gw), GW_STATUS_CAN_UP);
+	gw_bus_state(&gw, GW_BUS_T1S, GW_STATE_UP);
+	T_EQ_U32(gw_bus_up(&gw), GW_STATUS_CAN_UP | GW_STATUS_T1S_UP);
+	gw_bus_state(&gw, GW_BUS_CAN, GW_STATE_PASSIVE);
+	T_EQ_U32(gw_bus_up(&gw), GW_STATUS_CAN_UP | GW_STATUS_T1S_UP);
+	gw_bus_state(&gw, GW_BUS_CAN, GW_STATE_DOWN);
+	T_EQ_U32(gw_bus_up(&gw), GW_STATUS_T1S_UP);
+	/* The local feed is not a bus of the status frame. */
+	gw_bus_state(&gw, GW_BUS_LOCAL, GW_STATE_UP);
+	T_EQ_U32(gw_bus_up(&gw), GW_STATUS_T1S_UP);
+}
+
 static void
 test_state_log(void)
 {
@@ -422,6 +477,8 @@ static const struct t_case cases[] = {
 	T_CASE(test_no_replay),
 	T_CASE(test_self_and_unrouted),
 	T_CASE(test_send_error),
+	T_CASE(test_send_direct),
+	T_CASE(test_bus_up),
 	T_CASE(test_state_log),
 	T_CASE(test_log_level),
 	T_CASE(test_status),

@@ -14,6 +14,7 @@
  * Portable C99: standard headers only.
  */
 
+#include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -169,6 +170,42 @@ gw_bus_state(struct gw *gw, enum gw_bus bus, enum gw_state state)
 	gw->send_err[bus] = 0;
 }
 
+/*
+ * Returns which buses are up, as GW_STATUS byte 0 says it: the
+ * GW_STATUS_CAN_UP and GW_STATUS_T1S_UP bits. A CAN bus in the error
+ * passive state counts as up.
+ */
+uint8_t
+gw_bus_up(const struct gw *gw)
+{
+	uint8_t up = 0;
+
+	if (gw->state[GW_BUS_CAN] != GW_STATE_DOWN)
+		up |= GW_STATUS_CAN_UP;
+	if (gw->state[GW_BUS_T1S] != GW_STATE_DOWN)
+		up |= GW_STATUS_T1S_UP;
+	return (up);
+}
+
+/*
+ * Sends one frame that a local process gave, on bus, without the routing
+ * table. It is counted on the bus like a routed frame. Returns 0,
+ * ENETDOWN if the bus is down, or the error of the port's send.
+ */
+int
+gw_send(struct gw *gw, enum gw_bus bus, const struct gw_frame *f)
+{
+	if ((unsigned)bus >= GW_BUS_N)
+		return (EINVAL);
+	if (gw->state[bus] == GW_STATE_DOWN) {
+		gw->st[bus].drop_down++;
+		return (ENETDOWN);
+	}
+	if (!send_frame(gw, NULL, bus, f))
+		return (gw->send_err[bus] != 0 ? gw->send_err[bus] : EIO);
+	return (0);
+}
+
 /* Sends GW_STATUS to every bus that is up. */
 static void
 send_status(struct gw *gw)
@@ -179,10 +216,7 @@ send_status(struct gw *gw)
 	memset(&f, 0, sizeof(f));
 	f.id = GW_STATUS_ID;
 	f.len = GW_STATUS_LEN;
-	if (gw->state[GW_BUS_CAN] != GW_STATE_DOWN)
-		f.data[0] |= GW_STATUS_CAN_UP;
-	if (gw->state[GW_BUS_T1S] != GW_STATE_DOWN)
-		f.data[0] |= GW_STATUS_T1S_UP;
+	f.data[0] = gw_bus_up(gw);
 	f.data[1] = gw->status_count++;
 	for (bus = 0; bus < GW_BUS_N; bus++)
 		if (gw->state[bus] != GW_STATE_DOWN)
