@@ -13,11 +13,12 @@ them.
 | Node | Bus | Board | Framework |
 |---|---|---|---|
 | [body](body/README.md) | 10BASE-T1S, PLCA coordinator | Seeed XIAO ESP32S3 + MikroElektronika Two-Wire ETH Click (MIKROE-5543) | ESP-IDF |
+| [chassis](chassis/README.md) | CAN FD | Seeed XIAO RP2350 + Soldered 333020 (MCP2518FD) | Arduino-Pico |
 
 The nodes share code with the gateway by path, never by copy. The body
 node builds the gateway's IEEE 1722 codec, [src/acf.c](../src/acf.c),
 from `src/`. Each node keeps its logic in portable C99 files with no
-ESP-IDF header, so the host tests in [tests/](../tests) check it with
+ESP-IDF or Arduino header, so the host tests in [tests/](../tests) check it with
 `make check`, like the gateway's own code.
 
 ## Building
