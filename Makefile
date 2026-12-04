@@ -33,11 +33,11 @@ USEMSG	= usemsg
 VERSION	:= $(shell sed -n 's/^.*GW_VERSION "\(.*\)".*$$/\1/p' src/version.h)
 
 # Each source file is built with one of two flag sets:
-#   QNX   process, SocketCAN and BPF ports, tools; QNX OS and network
-#         headers
-#   PORT  portable C99 (codec, configuration, routing, core); only
+#   QNX   process, SocketCAN and BPF ports, app channel, tools; QNX OS
+#         and network headers, C11
+#   PORT  portable C99 (codec, configuration, routing, core, ring); only
 #         standard C headers, also built by the host tests
-QNX_SRCS = src/gw_main.c src/gw_can.c src/gw_eth.c src/gw_qnx.c
+QNX_SRCS = src/gw_main.c src/gw_app.c src/gw_can.c src/gw_eth.c src/gw_qnx.c
 PORT_SRCS = src/acf.c src/conf.c src/gw.c src/ring.c src/route.c
 
 QNX_CFLAGS = -std=gnu11 -Wall -Wextra -Werror -I$(SOCKETCAN_INC)

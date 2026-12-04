@@ -14,14 +14,17 @@ CC	?= cc
 CFLAGS	?= -Wall -Wextra -Werror -g
 # Kept out of CFLAGS so a CFLAGS given on the command line cannot drop it.
 STD	= -std=c99 -pedantic
+# The app channel code is C11 and includes QNX's <sys/iomsg.h>, for which
+# qnx/ holds a stand-in.
+STD_test_app = -std=c11 -pedantic -Iqnx
 CPPFLAGS += -I../src
 
 BUILD	= ../build/host
 # Files the tests read or write; relative to tests/, where make runs them.
 CPPFLAGS += -DDEMO_CONF=\"../config/demo.conf.example\" \
 	    -DT_BUILD_DIR=\"$(BUILD)\"
-TESTS	= test_frame test_acf test_route test_ring test_conf test_gw \
-	  test_bench
+TESTS	= test_frame test_acf test_route test_ring test_app test_conf \
+	  test_gw test_bench
 BINS	= $(TESTS:%=$(BUILD)/%)
 
 # Sources each test program links besides its own file and the harness.
@@ -29,13 +32,14 @@ SRCS_test_frame =
 SRCS_test_acf = ../src/acf.c acf_vectors.c
 SRCS_test_route = ../src/route.c
 SRCS_test_ring = ../src/ring.c
+SRCS_test_app = ../src/gw_app.c ../src/ring.c ../src/acf.c
 SRCS_test_conf = ../src/conf.c ../src/route.c ../src/acf.c
 SRCS_test_gw = ../src/gw.c ../src/conf.c ../src/route.c ../src/acf.c
 SRCS_test_bench = bench.c ../src/gw.c ../src/conf.c ../src/route.c \
 		  ../src/acf.c
 
 HARNESS	= t.c t.h
-HDRS	= $(wildcard ../src/*.h) acf_vectors.h bench.h
+HDRS	= $(wildcard ../src/*.h) acf_vectors.h bench.h qnx/sys/iomsg.h
 
 .PHONY: all check clean pcap FORCE
 .DELETE_ON_ERROR:
@@ -60,7 +64,8 @@ $(BUILD)/flags: FORCE | $(BUILD)
 .SECONDEXPANSION:
 $(BINS): $(BUILD)/%: %.c $$(SRCS_$$*) $(HARNESS) $(HDRS) $(BUILD)/flags \
     | $(BUILD)
-	$(CC) $(STD) $(CPPFLAGS) $(CFLAGS) -o $@ $< t.c $(SRCS_$*) $(LDFLAGS)
+	$(CC) $(or $(STD_$*),$(STD)) $(CPPFLAGS) $(CFLAGS) -o $@ $< t.c \
+	    $(SRCS_$*) $(LDFLAGS)
 
 PCAP	= $(BUILD)/acf-golden.pcap
 

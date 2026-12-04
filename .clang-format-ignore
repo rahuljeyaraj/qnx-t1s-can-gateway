@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# A copy of the message header shared with the processes that use the
+# app channel. It keeps the layout of the original, so that the two can
+# be compared byte for byte.
+src/gw_app_msg.h
