@@ -7,12 +7,20 @@
  * t1s-gateway: forwards CAN and CAN FD frames between a CAN bus and a
  * 10BASE-T1S bus by a routing table read from a configuration file.
  *
- * One thread runs one select() loop over the CAN socket, the 10BASE-T1S
+ * The event loop is one select() loop over the CAN socket, the 10BASE-T1S
  * descriptor and the signal pipe. Its timeout is the next timer of the
  * gateway core, the next try to reopen a port or the next health check. A
  * port that fails, on a read, a write or a health check, is closed and
  * its bus reported down; the loop tries to open it again every "reopen"
- * milliseconds and never exits because of a bus.
+ * milliseconds and never exits because of a bus. Every frame a bus
+ * delivers also goes into the frame ring.
+ *
+ * Without app_channel, the main thread runs the event loop. With it, the
+ * main thread receives on the app channel (gw_chan.h), and a second
+ * thread runs the event loop and gets the signals. Only the event loop
+ * opens and closes the ports. Both threads use the core, the ports and
+ * the ring only with the mutex "lock" held; the event loop lets go of it
+ * while it waits in select().
  */
 
 /*
@@ -39,8 +47,12 @@ Signals: SIGTERM and SIGINT stop the gateway, which logs its counters.
 SIGHUP reads the configuration file again; if it has an error, the
 gateway logs it and keeps the configuration it has.
 
+With app_channel in the file, local processes reach the buses through
+a channel of that name (name_open()).
+
 Exit status: 0 after SIGTERM or SIGINT, or for a good file with -n; 1
-on an error in the arguments or the configuration file.
+on an error in the arguments or the configuration file, or if the name
+of the app channel cannot be attached.
 #endif
 /* clang-format on */
 
@@ -48,6 +60,7 @@ on an error in the arguments or the configuration file.
 #include <sys/time.h>
 
 #include <errno.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -59,9 +72,11 @@ on an error in the arguments or the configuration file.
 #include "conf.h"
 #include "gw.h"
 #include "gw_can.h"
+#include "gw_chan.h"
 #include "gw_eth.h"
 #include "gw_frame.h"
 #include "gw_qnx.h"
+#include "ring.h"
 #include "route.h"
 #include "version.h"
 
@@ -83,6 +98,12 @@ static struct gw_env env;
 static struct gw_can can;
 static struct gw_eth eth;
 static struct gw_local local;
+
+/* Guards gw, can, eth, local, ring and chan between the two threads. */
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static struct ring ring;
+static struct gw_chan chan;
+static bool chan_on;
 
 /* When closed ports are next tried; 0 = at once. */
 static uint64_t next_open_ms;
@@ -276,7 +297,7 @@ ports_settle(const struct gw_conf *c)
 	    local.fd == -1 ? GW_STATE_DOWN : GW_STATE_UP);
 }
 
-/* Logs every counter: the core's, then the ports'. */
+/* Logs every counter: the core's, the ports' and the app channel's. */
 static void
 dump_all(void)
 {
@@ -285,6 +306,11 @@ dump_all(void)
 	gw_eth_dump(&eth);
 	if (local.port != 0)
 		gw_local_dump(&local);
+	if (chan_on) {
+		gw_qnx_logf(GW_LOG_INFO, "ring: last %lu",
+		    (unsigned long)ring.last);
+		gw_chan_dump(&chan);
+	}
 }
 
 /* The port settings differ between two configurations. */
@@ -331,6 +357,10 @@ reload(const char *path)
 		gw_eth_close(&eth);
 	if (old->local_port != new->local_port || old->bus_id != new->bus_id)
 		gw_local_close(&local);
+	/* Clients hold connections to the channel; it stays as it is. */
+	if (strcmp(old->app_channel, new->app_channel) != 0)
+		gw_qnx_logf(GW_LOG_WARN,
+		    "app_channel changes when the gateway starts again");
 	cur ^= 1;
 	gw_qnx_log_level(new->log_level);
 	gw_init(&gw, new, &env);
@@ -358,10 +388,13 @@ find_dead(void)
 	}
 }
 
+/* Our own frames, seen again on 10BASE-T1S, stay out of the ring. */
 static void
 can_rx(void *arg, const struct gw_frame *f, bool from_self)
 {
 	(void)arg;
+	if (!from_self)
+		ring_push(&ring, GW_BUS_CAN, f);
 	gw_input(&gw, GW_BUS_CAN, f, from_self);
 }
 
@@ -369,13 +402,17 @@ static void
 t1s_rx(void *arg, const struct gw_frame *f, bool from_self)
 {
 	(void)arg;
+	if (!from_self)
+		ring_push(&ring, GW_BUS_T1S, f);
 	gw_input(&gw, GW_BUS_T1S, f, from_self);
 }
 
 /*
  * Runs until SIGTERM or SIGINT. Each pass opens what is closed and due,
- * runs the core's timers, waits for a descriptor or the next deadline,
- * and handles what woke it.
+ * runs the core's timers, tells the app channel what is new, waits for a
+ * descriptor or the next deadline, and handles what woke it. The lock is
+ * held except in select(); the descriptors stay valid there, as only
+ * this thread closes them.
  */
 static void
 run(const char *path)
@@ -385,6 +422,7 @@ run(const char *path)
 	fd_set rset;
 	int maxfd, n, sig, sigfd = gw_qnx_signal_fd();
 
+	pthread_mutex_lock(&lock);
 	for (;;) {
 		now = gw_qnx_now_ms();
 		ports_open(&confs[cur], now);
@@ -421,7 +459,11 @@ run(const char *path)
 				maxfd = eth.fd;
 		}
 
+		if (chan_on)
+			gw_chan_poke(&chan);
+		pthread_mutex_unlock(&lock);
 		n = select(maxfd + 1, &rset, NULL, NULL, tvp);
+		pthread_mutex_lock(&lock);
 		if (n == -1) {
 			if (errno == EBADF) {
 				gw_qnx_logf(GW_LOG_WARN,
@@ -443,6 +485,7 @@ run(const char *path)
 				}
 				gw_qnx_logf(GW_LOG_INFO,
 				    "stopping on signal %d", sig);
+				pthread_mutex_unlock(&lock);
 				return;
 			}
 		}
@@ -544,6 +587,83 @@ print_conf(FILE *fp, const struct gw_conf *c)
 	}
 }
 
+/* After the event loop: logs the counters and closes the ports. */
+static void
+finish(void)
+{
+	pthread_mutex_lock(&lock);
+	dump_all();
+	gw_can_close(&can);
+	gw_eth_close(&eth);
+	gw_local_close(&local);
+	pthread_mutex_unlock(&lock);
+}
+
+/* The event loop's thread, when the main thread serves the channel. */
+static void *
+loop_main(void *arg)
+{
+	sigset_t set;
+
+	pthread_setname_np(pthread_self(), "event loop");
+	/* The main thread blocks the signals; this thread takes them. */
+	sigemptyset(&set);
+	sigaddset(&set, SIGTERM);
+	sigaddset(&set, SIGINT);
+	sigaddset(&set, SIGHUP);
+	pthread_sigmask(SIG_UNBLOCK, &set, NULL);
+
+	run(arg);
+	finish();
+	gw_chan_stop(&chan);
+	return (NULL);
+}
+
+/*
+ * Attaches the app channel's name, starts the event loop in a second
+ * thread and receives on the channel in this one, the main thread, until
+ * the event loop stops. Returns the exit status.
+ */
+static int
+run_with_channel(const char *path, const char *name)
+{
+	pthread_t loop;
+	sigset_t set;
+	int error;
+
+	error = gw_chan_open(&chan, name, &lock, &gw, &ring);
+	if (error != 0) {
+		gw_qnx_logf(GW_LOG_ERROR, "app channel %s: name_attach: %s",
+		    name, strerror(error));
+		return (EXIT_FAILURE);
+	}
+	chan_on = true;
+
+	/* The event loop's thread inherits this mask and clears it. */
+	sigemptyset(&set);
+	sigaddset(&set, SIGTERM);
+	sigaddset(&set, SIGINT);
+	sigaddset(&set, SIGHUP);
+	pthread_sigmask(SIG_BLOCK, &set, NULL);
+	error = pthread_create(&loop, NULL, loop_main, (void *)path);
+	if (error != 0) {
+		gw_qnx_logf(GW_LOG_ERROR, "event loop thread: %s",
+		    strerror(error));
+		gw_chan_close(&chan);
+		return (EXIT_FAILURE);
+	}
+	pthread_setname_np(pthread_self(), "app channel");
+
+	error = gw_chan_run(&chan);
+	if (error != 0) {
+		/* Stop, so that a service manager starts the gateway again. */
+		kill(getpid(), SIGTERM);
+	}
+	pthread_join(loop, NULL);
+	gw_chan_close(&chan);
+	return (error == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+}
+
 /* The full text is in the use message: "use t1s-gateway". */
 static _Noreturn void
 usage(void)
@@ -608,14 +728,14 @@ main(int argc, char **argv)
 	gw_eth_init(&eth);
 	gw_local_init(&local);
 	gw_init(&gw, &confs[cur], &env);
+	ring_init(&ring);
 	gw_qnx_logf(GW_LOG_INFO, "%s %s: %s: %u routes", progname, GW_VERSION,
 	    conf_path, confs[cur].nroutes);
 
-	run(conf_path);
-
-	dump_all();
-	gw_can_close(&can);
-	gw_eth_close(&eth);
-	gw_local_close(&local);
-	return (EXIT_SUCCESS);
+	if (confs[cur].app_channel[0] == '\0') {
+		run(conf_path);
+		finish();
+		return (EXIT_SUCCESS);
+	}
+	return (run_with_channel(conf_path, confs[cur].app_channel));
 }
