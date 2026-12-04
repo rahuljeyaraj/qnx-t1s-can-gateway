@@ -498,6 +498,8 @@ print_conf(FILE *fp, const struct gw_conf *c)
 	fprintf(fp, "bus_id\t\t%u\n", (unsigned)c->bus_id);
 	fprintf(fp, "stream_index\t%u\n", (unsigned)c->stream_index);
 	fprintf(fp, "local_port\t%u\n", (unsigned)c->local_port);
+	fprintf(fp, "app_channel\t%s\n",
+	    c->app_channel[0] != '\0' ? c->app_channel : "\"\"");
 	fprintf(fp, "status_interval\t%lu\n",
 	    (unsigned long)c->status_interval_ms);
 	fprintf(fp, "reopen\t\t%lu\n", (unsigned long)c->reopen_ms);

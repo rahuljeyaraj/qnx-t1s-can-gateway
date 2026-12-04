@@ -98,6 +98,7 @@ test_defaults(void)
 	T_EQ_U32(conf.bus_id, 1);
 	T_EQ_U32(conf.stream_index, 1);
 	T_EQ_U32(conf.local_port, 0);
+	T_ASSERT(strcmp(conf.app_channel, "") == 0);
 	T_EQ_U32(conf.status_interval_ms, 0);
 	T_EQ_U32(conf.reopen_ms, 1000);
 	T_EQ_U32(conf.log_level, GW_LOG_INFO);
@@ -128,6 +129,7 @@ test_every_key(void)
 	    "bus_id 0x1f\n"
 	    "stream_index 0XfFfF\n"
 	    "local_port 17221\n"
+	    "app_channel t1s-gateway\n"
 	    "status_interval 0x64\n"
 	    "reopen 250\n"
 	    "log debug\n"
@@ -169,6 +171,7 @@ test_every_key(void)
 	T_EQ_U32(conf.bus_id, 31);
 	T_EQ_U32(conf.stream_index, 65535);
 	T_EQ_U32(conf.local_port, 17221);
+	T_ASSERT(strcmp(conf.app_channel, "t1s-gateway") == 0);
 	T_EQ_U32(conf.status_interval_ms, 100);
 	T_EQ_U32(conf.reopen_ms, 250);
 	T_EQ_U32(conf.log_level, GW_LOG_DEBUG);
@@ -327,6 +330,17 @@ static const struct {
 	    "t.conf:1: can_sock: 'can' is not an absolute "
 	    "path" },
 	{ "t1s_mode raw\n", "t.conf:1: t1s_mode: 'raw' is not l2 or udp" },
+	{ "app_channel /dev/name\n",
+	    "t.conf:1: app_channel: '/dev/name' is not a name (letters, "
+	    "digits, '.', '_' and '-', not starting with '.')" },
+	{ "app_channel ..\n",
+	    "t.conf:1: app_channel: '..' is not a name (letters, digits, "
+	    "'.', '_' and '-', not starting with '.')" },
+	{ "app_channel a/b\n",
+	    "t.conf:1: app_channel: 'a/b' is not a name (letters, digits, "
+	    "'.', '_' and '-', not starting with '.')" },
+	{ "app_channel abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuv\n",
+	    "t.conf:1: app_channel: name is too long (limit 47 characters)" },
 	{ "t1s_dst 91:e0:f0:00:01\n",
 	    "t.conf:1: t1s_dst: '91:e0:f0:00:01' is not a MAC address "
 	    "(such as 02:00:00:00:00:01)" },
@@ -624,8 +638,8 @@ test_one_value_keys(void)
 {
 	static const char *const keys[] = { "can", "can_sock", "t1s",
 		"t1s_mode", "t1s_bpf", "t1s_dst", "t1s_peer", "t1s_sock",
-		"bus_id", "stream_index", "local_port", "status_interval",
-		"reopen", "log" };
+		"bus_id", "stream_index", "local_port", "app_channel",
+		"status_interval", "reopen", "log" };
 	static const char *const route_keys[] = { "id", "fd", "brs",
 		"min_interval" };
 	char text[128], msg[128];
@@ -646,6 +660,23 @@ test_one_value_keys(void)
 		    route_keys[i]);
 		check_error(text, msg);
 	}
+}
+
+/* "" turns the app channel off; a name may hold "." after its start. */
+static void
+test_app_channel(void)
+{
+	struct msgs m;
+
+	T_EQ_U32(parse("app_channel \"\"\n", &m), 0);
+	T_ASSERT(strcmp(conf.app_channel, "") == 0);
+	T_EQ_U32(parse("app_channel zw.gw_1-A\n", &m), 0);
+	T_ASSERT(strcmp(conf.app_channel, "zw.gw_1-A") == 0);
+	T_EQ_U32(parse("app_channel "
+		       "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu\n",
+		     &m),
+	    0);
+	T_EQ_U32(strlen(conf.app_channel), CONF_NAME_MAX - 1);
 }
 
 static void
@@ -670,6 +701,7 @@ static const struct t_case cases[] = {
 	T_CASE(test_no_callback),
 	T_CASE(test_load_errors),
 	T_CASE(test_one_value_keys),
+	T_CASE(test_app_channel),
 	T_CASE(test_bus_names),
 };
 

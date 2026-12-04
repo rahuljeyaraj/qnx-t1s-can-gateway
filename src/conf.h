@@ -28,6 +28,7 @@
 #define CONF_MAX_ROUTES 32
 #define CONF_IFNAME_MAX 16    /* bytes with the NUL, as IFNAMSIZ */
 #define CONF_PATH_MAX	64    /* bytes with the NUL */
+#define CONF_NAME_MAX	48    /* app channel name, bytes with the NUL */
 #define CONF_LINE_MAX	256   /* bytes with the NUL */
 #define CONF_FILE_MAX	65536 /* bytes */
 #define CONF_MAC_LEN	6
@@ -57,6 +58,9 @@ struct gw_conf {
 	uint32_t status_interval_ms;  /* GW_STATUS period; 0 = none */
 	uint32_t reopen_ms;	      /* between tries to reopen a port */
 	enum gw_log log_level;
+
+	/* The name_attach() name of the app channel; "" = none. */
+	char app_channel[CONF_NAME_MAX];
 
 	unsigned nroutes;
 	struct gw_route routes[CONF_MAX_ROUTES];

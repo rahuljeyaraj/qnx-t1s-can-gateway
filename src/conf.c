@@ -387,6 +387,42 @@ key_local_port(struct parser *p, int n, char **v)
 	return (0);
 }
 
+/*
+ * A name for name_attach(), or "" for none: letters, digits, ".", "_" and
+ * "-", not starting with ".", so it is one plain path component.
+ */
+static int
+key_app_channel(struct parser *p, int n, char **v)
+{
+	const char *s;
+	size_t i;
+
+	if (one_value(p, "app_channel", n) != 0)
+		return (EINVAL);
+	s = v[0];
+	if (strcmp(s, "\"\"") == 0) {
+		p->conf->app_channel[0] = '\0';
+		return (0);
+	}
+	if (strlen(s) >= CONF_NAME_MAX)
+		return (err_at(p, p->line,
+		    "app_channel: name is too long (limit %d characters)",
+		    CONF_NAME_MAX - 1));
+	for (i = 0; s[i] != '\0'; i++) {
+		if ((s[i] >= 'a' && s[i] <= 'z') ||
+		    (s[i] >= 'A' && s[i] <= 'Z') ||
+		    (s[i] >= '0' && s[i] <= '9') || s[i] == '_' ||
+		    s[i] == '-' || (s[i] == '.' && i != 0))
+			continue;
+		return (err_at(p, p->line,
+		    "app_channel: '%s' is not a name (letters, digits, '.', "
+		    "'_' and '-', not starting with '.')",
+		    s));
+	}
+	strcpy(p->conf->app_channel, s);
+	return (0);
+}
+
 static int
 key_status_interval(struct parser *p, int n, char **v)
 {
@@ -610,6 +646,7 @@ static const struct key {
 	{ "bus_id", key_bus_id, false },
 	{ "stream_index", key_stream_index, false },
 	{ "local_port", key_local_port, false },
+	{ "app_channel", key_app_channel, false },
 	{ "status_interval", key_status_interval, false },
 	{ "reopen", key_reopen, false },
 	{ "log", key_log, false },
