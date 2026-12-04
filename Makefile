@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
 # SPDX-License-Identifier: Apache-2.0
 #
-# Builds the gateway t1s-gateway and the test tool gw-inject for QNX SDP
-# 8.0 (aarch64le) with qcc, and runs the host unit tests. See
+# Builds the gateway t1s-gateway and the test tools gw-inject and gw-app
+# for QNX SDP 8.0 (aarch64le) with qcc, and runs the host unit tests. See
 # docs/build.md.
 #
-#   make          build build/aarch64le/t1s-gateway and
-#                 build/aarch64le/gw-inject (needs the SDP environment,
-#                 source <sdp>/qnxsdp-env.sh, and SOCKETCAN_INC)
+#   make          build build/aarch64le/t1s-gateway, gw-inject and gw-app
+#                 (needs the SDP environment, source
+#                 <sdp>/qnxsdp-env.sh, and SOCKETCAN_INC)
 #   make check    build and run the host tests (gcc, no SDP needed)
 #   make clean    remove build/
 #   make help     list the targets
@@ -15,6 +15,7 @@
 OUT	= build/aarch64le
 GATEWAY	= $(OUT)/t1s-gateway
 INJECT	= $(OUT)/gw-inject
+GWAPP	= $(OUT)/gw-app
 
 # Directory holding hw/socketcan.h from QNX's SocketCAN project
 # (<checkout>/lib/can/public). Required: the header is not in the SDP and
@@ -59,7 +60,7 @@ GATEWAY_OBJS = $(QNX_OBJS) $(PORT_OBJS)
 # gateway's process code or the CAN port.
 INJECT_OBJS = $(OUT)/gw-inject.o $(OUT)/gw_eth.o $(OUT)/gw_qnx.o \
 	      $(PORT_OBJS)
-OBJS	= $(GATEWAY_OBJS) $(OUT)/gw-inject.o
+OBJS	= $(GATEWAY_OBJS) $(OUT)/gw-inject.o $(OUT)/gw-app.o
 
 .DEFAULT_GOAL = all
 .PHONY: all check clean help
@@ -84,7 +85,7 @@ $(error GW_VERSION not found in src/version.h)
 endif
 endif
 
-all: $(GATEWAY) $(INJECT)
+all: $(GATEWAY) $(INJECT) $(GWAPP)
 
 $(GATEWAY): $(GATEWAY_OBJS) src/version.h
 	$(QCC) -o $@ $(GATEWAY_OBJS) $(LDLIBS)
@@ -94,10 +95,15 @@ $(INJECT): $(INJECT_OBJS) src/version.h
 	$(QCC) -o $@ $(INJECT_OBJS) $(LDLIBS)
 	$(USEMSG) -i VERSION=$(VERSION) $@ tools/gw-inject.c
 
+# The app channel's test client needs only the message header.
+$(GWAPP): $(OUT)/gw-app.o src/version.h
+	$(QCC) -o $@ $(OUT)/gw-app.o
+	$(USEMSG) -i VERSION=$(VERSION) $@ tools/gw-app.c
+
 $(QNX_OBJS): $(OUT)/%.o: src/%.c | $(OUT)
 	$(QCC) $(COMMON_CFLAGS) $(QNX_CFLAGS) -c -o $@ $<
 
-$(OUT)/gw-inject.o: tools/gw-inject.c | $(OUT)
+$(OUT)/gw-inject.o $(OUT)/gw-app.o: $(OUT)/%.o: tools/%.c | $(OUT)
 	$(QCC) $(COMMON_CFLAGS) $(QNX_CFLAGS) -Isrc -c -o $@ $<
 
 $(PORT_OBJS): $(OUT)/%.o: src/%.c | $(OUT)
@@ -114,7 +120,7 @@ clean:
 
 help:
 	@echo "Targets:"
-	@echo "  all    build $(GATEWAY) and $(INJECT)"
+	@echo "  all    build $(GATEWAY), $(INJECT) and $(GWAPP)"
 	@echo "         (default; needs the QNX SDP and SOCKETCAN_INC)"
 	@echo "  check  build and run the host tests (needs gcc)"
 	@echo "  clean  remove build/"
