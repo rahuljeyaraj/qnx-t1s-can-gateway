@@ -4,8 +4,9 @@
 # codespell settings, read by local runs and by CI.
 
 [codespell]
-# Licence texts are kept exactly as published; build output and the
-# components PlatformIO downloads for the nodes are not ours.
-skip = ./LICENSE,./LICENSES,./build,./nodes/*/.pio,./nodes/*/managed_components,./nodes/*/sdkconfig.*
+# Licence texts are kept exactly as published; build output, the
+# components PlatformIO downloads for the nodes and the Zephyr workspace
+# are not ours.
+skip = ./LICENSE,./LICENSES,./build,./nodes/build,./nodes/*/.pio,./nodes/*/managed_components,./nodes/*/sdkconfig.*,./.west,./zephyr,./modules,./bootloader,./tools/net-tools
 # Names, not typos: FreeBSD's <sys/systm.h> in .clang-format.
 ignore-words-list = systm

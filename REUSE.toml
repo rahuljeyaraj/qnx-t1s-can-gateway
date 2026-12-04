@@ -11,3 +11,10 @@ path = ["NOTICE", ".github/pull_request_template.md"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Rahul Jeyaraj"
 SPDX-License-Identifier = "Apache-2.0"
+
+# Written by the ESP-IDF component manager, which keeps no comments.
+[[annotations]]
+path = "nodes/*/dependencies.lock"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rahul Jeyaraj"
+SPDX-License-Identifier = "Apache-2.0"

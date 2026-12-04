@@ -241,6 +241,7 @@ CI runs on every pull request and every push to `main`:
 | commits | subject format, body present, `Signed-off-by:` present, no `fixup!` or `WIP` |
 | host-tests | `make check` with gcc and the address and undefined-behaviour sanitizers |
 | spelling | `codespell` |
+| nodes | `pio run` for every `nodes/*/platformio.ini` |
 
 CI cannot build the gateway, because the QNX SDP is not available on
 public CI runners. The maintainer builds it and runs the tests on the
