@@ -3,7 +3,7 @@
 #
 # Host unit tests for the portable gateway code and the portable logic of
 # the node firmware in nodes/. Needs a C99 compiler and GNU make, no QNX
-# SDP and no Arduino core.
+# SDP, no Arduino core and no ESP-IDF.
 #
 #   make check
 #   make check CC=gcc CFLAGS="-Wall -Wextra -Werror -g \
@@ -19,7 +19,8 @@ STD	= -std=c99 -pedantic
 # qnx/ holds a stand-in.
 STD_test_app = -std=c11 -pedantic -Iqnx
 CHASSIS	= ../nodes/chassis/src
-CPPFLAGS += -I../src -I$(CHASSIS)
+BODY	= ../nodes/body/src
+CPPFLAGS += -I../src -I$(CHASSIS) -I$(BODY)
 
 BUILD	= ../build/host
 # Files the tests read or write; relative to tests/, where make runs them.
@@ -27,7 +28,8 @@ CPPFLAGS += -DDEMO_CONF=\"../config/demo.conf.example\" \
 	    -DLAYERS_CONF=\"../config/layers.conf.example\" \
 	    -DT_BUILD_DIR=\"$(BUILD)\"
 TESTS	= test_frame test_acf test_route test_ring test_app test_conf \
-	  test_gw test_bench test_layers test_chassis
+	  test_gw test_bench test_layers test_chassis \
+	  test_body
 BINS	= $(TESTS:%=$(BUILD)/%)
 
 # Sources each test program links besides its own file and the harness.
@@ -42,10 +44,12 @@ SRCS_test_bench = bench.c ../src/gw.c ../src/conf.c ../src/route.c \
 		  ../src/acf.c
 SRCS_test_layers = $(SRCS_test_bench)
 SRCS_test_chassis = $(CHASSIS)/chassis.c
+SRCS_test_body = $(BODY)/body.c $(BODY)/body_out.c $(BODY)/body_eth.c \
+		 ../src/acf.c
 
 HARNESS	= t.c t.h
-HDRS	= $(wildcard ../src/*.h) $(CHASSIS)/chassis.h acf_vectors.h bench.h \
-	  qnx/sys/iomsg.h
+HDRS	= $(wildcard ../src/*.h) $(CHASSIS)/chassis.h \
+	  $(wildcard $(BODY)/body*.h) acf_vectors.h bench.h qnx/sys/iomsg.h
 
 .PHONY: all check clean pcap FORCE
 .DELETE_ON_ERROR:

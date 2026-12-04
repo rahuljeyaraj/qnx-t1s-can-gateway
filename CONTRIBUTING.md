@@ -70,21 +70,26 @@ The points that matter most:
 - `/* */` comments only.
 - `snake_case` names. Non-static symbols start with `acf_` (IEEE 1722
   codec), `route_` (routing table), `conf_` (configuration parser),
-  `ring_` (frame ring), `gw_` (gateway core, QNX ports and app channel)
-  or `t_` (test harness); everything else is `static`. Macros and enum values are `UPPER_CASE`.
+  `ring_` (frame ring), `gw_` (gateway core, QNX ports and app channel),
+  `t_` (test harness) or, in node firmware under `nodes/`, the node's
+  name (such as `body_`); everything else is `static`. Macros and enum
+  values are `UPPER_CASE`.
 - The codec, configuration parser, routing table, gateway core and
   frame ring are C99 and include no QNX headers, so they build and are
   tested on any host. The app channel's message code (`src/gw_app.c`)
   is C11 and needs only `_IO_MAX` from QNX's `<sys/iomsg.h>`, for which
   the host tests have a stand-in. Only the QNX ports, the app channel
-  and the process include other QNX headers.
+  and the process include other QNX headers. In the same way, each node
+  keeps its logic in C99 files with no ESP-IDF header, tested by the
+  host tests.
 - `src/gw_app_msg.h` is a copy of a header shared with the processes
   that use the app channel, kept as it is: it has typedefs and its own
   layout, and the formatter skips it (`.clang-format-ignore`). Change it
   only together with the original.
 - Protocol constants, such as EtherTypes, subtypes and field masks, are
   named macros. No magic numbers in code.
-- Functions return `0` or a positive `errno` value.
+- Functions return `0` or a positive `errno` value; ESP-IDF code in
+  `nodes/` returns an `esp_err_t`, as ESP-IDF does.
 - Error paths use `goto` to labels named for what they undo, such as
   `out_close_can`.
 - Compare pointers with `NULL` and integers with `0` explicitly.
