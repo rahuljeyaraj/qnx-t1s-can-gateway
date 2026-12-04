@@ -5,7 +5,7 @@
 
 [codespell]
 # Licence texts are kept exactly as published; build output and the
-# Zephyr workspace are not ours.
-skip = ./LICENSE,./LICENSES,./build,./nodes/build,./.west,./zephyr,./modules,./bootloader,./tools/net-tools
+# components PlatformIO downloads for the nodes are not ours.
+skip = ./LICENSE,./LICENSES,./build,./nodes/*/.pio,./nodes/*/managed_components,./nodes/*/sdkconfig.*
 # Names, not typos: FreeBSD's <sys/systm.h> in .clang-format.
 ignore-words-list = systm

@@ -155,3 +155,42 @@ jobs:
           CC=gcc
           CFLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined
           -fno-sanitize-recover=all -g"
+
+  # Builds the node firmware: every nodes/<name>/platformio.ini is one
+  # PlatformIO project, built with the PlatformIO release and the
+  # platform version it pins. Nothing is flashed.
+  nodes:
+    name: nodes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The toolchains and frameworks PlatformIO downloads, kept between
+      # runs until a pinned version changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('.github/requirements-platformio.txt', 'nodes/*/platformio.ini') }}
+      - name: Install PlatformIO
+        run: |
+          python3 -m venv "$RUNNER_TEMP/platformio"
+          "$RUNNER_TEMP/platformio/bin/pip" install --require-hashes \
+              -r .github/requirements-platformio.txt
+          echo "$RUNNER_TEMP/platformio/bin" >> "$GITHUB_PATH"
+      - name: Build every node
+        run: |
+          pio --version
+          found=0
+          for ini in nodes/*/platformio.ini; do
+            [ -e "$ini" ] || continue
+            found=1
+            dir=$(dirname "$ini")
+            echo "::group::$dir"
+            pio run -d "$dir"
+            echo "::endgroup::"
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No node firmware to build."
+          fi
