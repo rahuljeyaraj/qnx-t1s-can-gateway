@@ -258,6 +258,13 @@ again. Until then it logs `Permission denied` once and keeps trying.
 To use another user, change `GW_USER` in the script and the uid in the
 `acl` task.
 
+The app channel needs no root either. `name_attach()` makes a public
+channel, which needs the `public_channel` ability
+(`PROCMGR_AID_PUBLIC_CHANNEL`); the QNX Abilities Reference lists it as
+not privileged. If the gateway stops with `app channel …: name_attach:
+Operation not permitted`, the system's security policy does not give
+that ability to the gateway's user.
+
 ### Checks
 
 With the module running, `can_sock` on `vcan0`, the demo configuration,
@@ -305,6 +312,7 @@ The file is plain text, one setting per line:
 | `bus_id` | 0 to 31 | `1` | The `can_bus_id` the gateway writes into each ACF message. |
 | `stream_index` | 0 to 65535 | `1` | The low 16 bits of the NTSCF `stream_id`; the upper 48 bits are the interface's MAC address. |
 | `local_port` | 0 to 65535 | `0` | A UDP port on the loopback address that gets a copy of the frames routed to `local`, for a local display program, in the UDP format of [wire-format.md](wire-format.md). The socket is in the instance the gateway was started in. `0` turns it off. |
+| `app_channel` | name, or `""` | `""` | Serve the [app channel](#the-app-channel) under this name, for local processes that read and send frames. Letters, digits, `.`, `_` and `-`, not starting with `.`, at most 47 characters. `""` turns it off. A change takes effect when the gateway starts again, not on SIGHUP. |
 | `status_interval` | milliseconds | `0` | How often the gateway sends its status frame (below). `0` turns it off. |
 | `reopen` | milliseconds, at least 1 | `1000` | How long to wait between tries to reopen a bus that went away. |
 | `log` | `error`, `warn`, `info` or `debug` | `info` | The lowest level of message that is logged. |
@@ -393,6 +401,102 @@ other bus are there. It is a classic frame with the 11-bit identifier
 
 A CAN bus in the error-passive state counts as up.
 
+## The app channel
+
+With `app_channel` set, local processes on the same machine read frames
+from both buses and send frames to them through the gateway, with QNX
+message passing, instead of opening the buses themselves. The gateway
+attaches the name with `name_attach()`, so a process connects with
+`name_open()` and sends requests with `MsgSend()`. The messages are in
+[src/gw_app_msg.h](../src/gw_app_msg.h), a copy of the header that the
+processes share. Its structures are in the host's byte order, so the
+clients run on the same machine.
+
+| Message | Request | Reply |
+|---|---|---|
+| `ZW_GW_WAIT` | up to 16 (bus, identifier) pairs, the last sequence number seen (0 for "from now on"), the last bus bits seen | up to 8 frames that match, newer than that number; the sequence number to give next; the bus bits; how many matching frames were lost before they were read |
+| `ZW_GW_SEND` | one frame: bus, 11-bit identifier, length, `fd` | `EOK`; `ENETDOWN` if the bus is down or the frame did not go out; `EINVAL` for a bad bus, identifier or length |
+
+How it works:
+
+- **The ring.** Every frame that a bus delivers goes into a ring of the
+  last 64 frames, each with a sequence number that goes up by one. The
+  gateway's own frames, seen again on 10BASE-T1S, do not. A client asks
+  for the frames after the last number it saw, so the gateway keeps no
+  state for a client, and a client that starts again needs nothing from
+  the gateway.
+- **Replies come when there is news.** `ZW_GW_WAIT` is answered at once
+  if the ring holds a matching frame the client has not seen, if
+  matching frames were lost from the ring, if the bus bits differ from
+  the ones in the request, or if the request's sequence number is newer
+  than any the gateway has given out (the gateway started again).
+  Otherwise the gateway holds the request and replies when news comes,
+  so the client waits blocked on its reply and never polls. Up to 32
+  requests are held at once; one more gets `EBUSY`.
+- **Bus bits.** As in byte 0 of the status frame: bit 0 CAN up, bit 1
+  10BASE-T1S up.
+- **Frames.** Only 11-bit identifiers match and can be sent. `fd 0` is a
+  classic frame of 0 to 8 bytes; `fd 1` is a CAN FD frame of a CAN FD
+  length, sent with bit rate switching on CAN. A frame sent through the
+  channel goes straight to its bus: no route sees it, and it is counted
+  in the bus's `tx`.
+- **Connections.** The `_IO_CONNECT` message of `name_open()` gets
+  `EOK`; other I/O messages get `ENOSYS`. A client that is unblocked
+  while it waits (by a signal or a timeout) gets `EINTR`, and its request
+  is forgotten. When a client goes away, its held requests are
+  forgotten.
+- **Priority.** The channel has no `_NTO_CHF_FIXED_PRIORITY`, so the
+  thread that receives runs at the priority of the client it serves.
+- **Threads.** With the channel, the gateway's first thread receives on
+  it, and a second thread, `event loop`, runs the `select()` loop over
+  the buses and takes the signals. Both use the routing core, the ports
+  and the ring under one mutex.
+
+`gw-app` is a test client of the channel:
+
+```sh
+gw-app -w can:0x320,t1s:0x130        # print HAND_WHEEL and BODY_STATUS as they come
+gw-app can 0x240 ff9c0007            # send WHEEL_CMD on CAN
+gw-app -f t1s 0x330 0190001407000000ff9c000000000000
+```
+
+It prints `bus_up` with the bus bits when they change, `dropped` with
+the number of lost frames, and each frame as bus, identifier,
+`[length]`, bytes and `fd`. A frame the gateway refuses ends it with
+the error, such as `gw-app: ZW_GW_SEND: Network is down`. `use gw-app`
+lists the options.
+
+If the name cannot be attached, for example because another process has
+it, the gateway logs `app channel <name>: name_attach: <error>` and
+exits with status 1.
+
+## The layers configuration
+
+[config/layers.conf.example](../config/layers.conf.example) sets up the
+layered car bench: a body node on 10BASE-T1S with lights, a vent flap
+and a speed needle, a chassis node on CAN FD with a steering wheel, a
+speed knob and the front axle's servo, and local processes that read
+and send frames through the app channel. The identifiers and payloads
+are this project's own demo catalogue, not a standard. All 11-bit;
+multi-byte fields are big-endian; a counter goes up by one per frame
+and wraps from 255 to 0.
+
+| Frame | Identifier | Bus | From → to | Bytes |
+|---|---|---|---|---|
+| `BODY_STATUS` | 0x130 | 10BASE-T1S | body node → processes, through the channel | 8: red, green, blue, brightness (0 to 100), hazard (0 or 1), vent (0 to 100 %), speed shown in km/h, counter |
+| `LIGHT_CMD` | 0x230 | 10BASE-T1S | processes → body node, through the channel | 6: red, green, blue, brightness, hazard, counter |
+| `VENT_CMD` | 0x232 | 10BASE-T1S | processes → body node, through the channel | 2: vent (0 or 100 %), counter |
+| `HAND_WHEEL` | 0x320 | CAN | chassis node → processes, through the channel | 4: knob angle in 0.1° (int16), flags (bit 0: reading valid), counter |
+| `WHEEL_CMD` | 0x240 | CAN | processes → chassis node, through the channel | 4: wheel angle in 0.1° (int16), 0, counter |
+| `CHASSIS_SPEED` | 0x330 | CAN FD with bit rate switching | chassis node → processes, through the channel, and → body node by the route `speed` | 16: speed in 0.1 km/h (uint16), encoder count (int16), counter, three zeros, applied wheel angle in 0.1° (int16), six zeros |
+| `GW_STATUS` | 0x7F0 | both | gateway → every bus | 2: see above |
+
+Its one route, **`speed`**, passes `CHASSIS_SPEED` from CAN to the body
+node unchanged and at once. Every other frame goes between a bus and the
+processes through the app channel, with no route: the steering wheel's
+frames reach the process that turns them into the axle's frames, which
+it sends back to CAN through the channel.
+
 ## The demo configuration
 
 [config/demo.conf.example](../config/demo.conf.example) sets up the demo
@@ -407,7 +511,7 @@ project's own demo catalogue, not a standard:
 |---|---|---|---|
 | `CABIN_STALK` | 0x120 | cabin node → gateway (10BASE-T1S) | 2: stalk position (0 off, 1 interval, 2 low, 3 high), counter |
 | `WIPER_CMD` | 0x220 | gateway → chassis node (CAN FD, with bit rate switching) and → cabin node | 2: wiper mode (0 park, 1 interval, 2 low, 3 high), counter |
-| `CHASSIS_SPEED` | 0x330 | chassis node → gateway (CAN FD) → cabin node and local feed | 16: speed in 0.1 km/h (big-endian), knob reading, counter, then zeros |
+| `CHASSIS_SPEED` | 0x330 | chassis node → gateway (CAN FD) → cabin node and local feed | 16: as in [the layers configuration](#the-layers-configuration) |
 | `GW_STATUS` | 0x7F0 | gateway → every bus | 2: see above |
 
 Its two routes:
@@ -449,3 +553,26 @@ route stalk: in 9, out 18, held 2, replaced 1, drop_down 0, drop_len 0, drop_map
 | route `drop_map` | frames dropped by the byte map |
 | route `drop_send` | frames not sent because sending failed |
 | route `timeouts` | times the timeout frame went out |
+
+With the app channel, two more lines follow: the newest sequence number
+in the ring, and the channel's counters.
+
+```
+ring: last 5120
+app channel t1s-gateway: waits 410, held 402, replies 409, sends 395, sent 395, rejected 0, unblocked 1, gone 0, waiting 1
+```
+
+| Counter | Counts |
+|---|---|
+| `waits` | `ZW_GW_WAIT` requests |
+| `held` | of those, requests held until there was news |
+| `replies` | `ZW_GW_WAIT` replies |
+| `sends` | `ZW_GW_SEND` requests |
+| `sent` | of those, frames sent |
+| `rejected` | requests answered with an error |
+| `unblocked` | held requests whose client stopped waiting |
+| `gone` | held requests whose client went away |
+| `waiting` | requests held now |
+
+A bus's `unrouted` counter also counts the frames that only the app
+channel's clients read.

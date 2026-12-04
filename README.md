@@ -25,8 +25,15 @@ identifier, the CAN FD format and one payload byte, keep a minimum
 interval between frames, and send a fixed frame when its source goes
 quiet. The gateway sends a status frame to both buses, keeps each bus
 working while the other is gone, opens a bus again when it comes back,
-and runs under `plms` as a user without root. `gw-inject`, a test tool,
-sends and receives IEEE 1722 ACF CAN messages.
+and runs under `plms` as a user without root.
+
+Local processes can read frames from both buses and send frames to them
+through the gateway's app channel, a QNX message-passing channel
+attached by name: a process waits, blocked, until frames it wants
+arrive, and the gateway keeps no state for it.
+
+`gw-inject`, a test tool, sends and receives IEEE 1722 ACF CAN messages;
+`gw-app`, another, is a client of the app channel.
 
 ## Status
 
@@ -36,14 +43,17 @@ with a fake two-bus bench that plays the demo configuration. The whole
 gateway has run on the Raspberry Pi 4 with a virtual CAN interface in
 place of the CAN bus and the 10BASE-T1S board with no other node on the
 bus; [docs/testing.md](docs/testing.md) lists those checks. It has not
-run on a CAN board yet, nor with other nodes on either bus.
+run on a CAN board yet, nor with other nodes on either bus. The app
+channel is tested on the build machine and built for the target, but
+has not run on the target yet.
 
 The versions follow [Semantic Versioning](https://semver.org/). What
 they cover: the command line of `t1s-gateway`, the configuration file
 format and keys, the packets it sends and accepts
-([docs/wire-format.md](docs/wire-format.md)), the status frame and the
-local feed, and the supported SDP and board. `gw-inject` is a test tool
-and not covered. Until 1.0 these may still change between minor
+([docs/wire-format.md](docs/wire-format.md)), the status frame, the
+local feed, the app channel's messages (`src/gw_app_msg.h`), and the
+supported SDP and board. `gw-inject` and `gw-app` are test tools and not
+covered. Until 1.0 these may still change between minor
 versions; [CHANGELOG.md](CHANGELOG.md) says what changed.
 
 ## Supported hardware
@@ -101,18 +111,20 @@ repository contains no QNX files, and releases are source only.
 
 [docs/usage.md](docs/usage.md) describes the command line, running on
 the Raspberry Pi, running as a service under `plms` without root, the
-configuration file, the status frame, the demo configuration and the
-counters. The other documents:
+configuration file, the status frame, the app channel, the layers and
+demo configurations and the counters. The other documents:
 
 - [docs/wire-format.md](docs/wire-format.md): the IEEE 1722 packets on
   10BASE-T1S and over UDP, and which frames are valid.
 - [docs/architecture.md](docs/architecture.md): how the gateway is
   built and the path a frame takes.
 - [docs/testing.md](docs/testing.md): the checks on the target with a
-  virtual CAN interface and `gw-inject`, each with what passes.
+  virtual CAN interface, `gw-inject` and `gw-app`, each with what
+  passes.
 
-The demo configuration's CAN identifiers (0x120, 0x220, 0x330 and 0x7F0)
-are this project's own catalogue, not a standard.
+The CAN identifiers of the example configurations (0x120, 0x130, 0x220,
+0x230, 0x232, 0x240, 0x320, 0x330 and 0x7F0) are this project's own
+catalogue, not a standard.
 
 ## Known limitations
 
@@ -126,6 +138,10 @@ are this project's own catalogue, not a standard.
   gateway's own machine.
 - Zephyr applications for test nodes are not part of this release.
 - One CAN interface and one 10BASE-T1S interface per gateway process.
+- The app channel serves processes on the same machine only: its
+  messages are in the host's byte order. Only 11-bit identifiers can be
+  read or sent through it, and a process that falls more than 64 frames
+  behind loses frames (it is told how many).
 - IEEE 1722-2016 NTSCF version 0 with ACF CAN Brief messages only (ACF
   CAN messages are accepted on receive, their timestamps ignored). No
   NTSCF version 1, no IEEE 1722-2025 message types, no time-synchronous

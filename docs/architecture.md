@@ -5,10 +5,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # Architecture
 
-`t1s-gateway` is one QNX process with one thread. Most of it is plain
-C99 that knows nothing about QNX, so it builds and is tested on any
-machine; only the ports to the two buses and the process around them
-use QNX headers.
+`t1s-gateway` is one QNX process. Most of it is plain C99 that knows
+nothing about QNX, so it builds and is tested on any machine; only the
+ports to the two buses, the app channel and the process around them use
+QNX headers. It has one thread, or two with the app channel: the event
+loop, and the thread that serves local processes.
 
 ```
  io-sock "/can"                          io-sock "/alt"
@@ -16,17 +17,21 @@ use QNX headers.
         |  can0: CAN_RAW socket                 |  lan865x0: BPF device
         |                                       |  (or UDP port 17220)
  +------v---------------------------------------v-------------------+
- | src/gw_main.c  process: select() loop, signals, reload           |  QNX
+ | src/gw_main.c  process: select() loop, signals, reload, threads  |  QNX
  | src/gw_can.c   CAN port: SocketCAN raw socket, error frames      |  QNX
  | src/gw_eth.c   T1S port: BPF (0x22F0) or UDP; local feed         |  QNX
+ | src/gw_chan.c  app channel: name_attach(), MsgReceive(), replies |  QNX
  | src/gw_qnx.c   clock, slog2 log, io-sock choice, signals         |  QNX
  +------------------------- struct gw_env --------------------------+
+ | src/gw_app.c   app messages: checks, news, replies, held table   |  C11
  | src/gw.c       core: bus states, dispatch, timers, status        |  C99
  | src/route.c    routing: match, rewrite, map, rate, timeout       |  C99
+ | src/ring.c     the last 64 frames the buses delivered            |  C99
  | src/conf.c     configuration parser                              |  C99
  | src/acf.c      IEEE 1722 NTSCF and ACF CAN codec                 |  C99
  +------------------------------------------------------------------+
-   tests/: the C99 layers on the host, with a fake two-bus bench
+        ^ MsgSend() from local processes (name_open("t1s-gateway"))
+   tests/: the portable layers on the host, with a fake two-bus bench
    in place of the ports
 ```
 
@@ -76,7 +81,21 @@ frame, and tells the process loop when its next timer is due.
 - The **process** (`src/gw_main.c`) runs one `select()` loop over the
   CAN socket, the 10BASE-T1S descriptor and the signal pipe, with the
   soonest of the core's next timer, the next try to reopen a port and
-  the next health check as its timeout.
+  the next health check as its timeout. It puts every frame a bus
+  delivers into the frame ring.
+
+**Frame ring** (`src/ring.c`). The last 64 frames the buses delivered,
+each with a sequence number, and the bus and identifier of the last
+1024, so that a reader that fell behind learns how many frames it
+missed.
+
+**App channel** (`src/gw_app.c`, `src/gw_chan.c`). A QNX message-passing
+channel, attached by name, through which local processes wait for frames
+from the ring and send frames to a bus
+([usage.md](usage.md#the-app-channel)). `gw_app.c` checks the requests,
+decides when a held request has news and fills the replies; it builds on
+the host for the tests. `gw_chan.c` receives, holds the requests that
+have no news yet, and replies.
 
 Each bus can run in its own io-sock instance, so either stack can stop
 and come back while the other bus keeps working. A port never closes
@@ -104,9 +123,9 @@ gw_env` (`src/gw.h`):
 - **log** one message.
 
 The core has its own frame type, `struct gw_frame` (`src/gw_frame.h`),
-so it needs no SocketCAN header; the CAN port converts. The core is
-called from one thread only, and the send function must not call back
-into it.
+so it needs no SocketCAN header; the CAN port converts. The core has no
+lock: its callers make sure that one call runs at a time, and the send
+function must not call back into it.
 
 The ports report bus states to the core with `gw_bus_state()`, and pass
 each frame they read to `gw_input()`, marking the gateway's own frames
@@ -148,11 +167,54 @@ chassis node's wiper:
 The speed rule takes the same path the other way: from CAN to
 10BASE-T1S and the local feed.
 
+### Through the app channel
+
+In the layers configuration, the steering wheel's frame takes a local
+process on the way, and no route:
+
+```
+ chassis node --CAN--> CAN port --> ring <-- ZW_GW_WAIT -- steering process
+              0x320                  |  reply: 0x320       |
+                                     |                     | WHEEL_CMD
+ chassis node <--CAN-- CAN port <-- core <-- ZW_GW_SEND ---+
+              0x240     (gw_send(): straight to the bus, counted in tx)
+```
+
+1. **Receive.** The CAN port reads `HAND_WHEEL`. The event loop puts it
+   into the ring and passes it to the core, where no route takes it.
+2. **Wake.** At the end of the pass the event loop sees a new sequence
+   number and, as a request is held, sends the channel a pulse.
+3. **Reply.** The channel thread finds that the steering process's held
+   `ZW_GW_WAIT` wants the frame and replies with it.
+4. **Send.** The steering process sends `WHEEL_CMD` with `ZW_GW_SEND`. The
+   channel thread puts it on CAN through the core and replies `EOK`.
+
+## Threads
+
+Without `app_channel`, the gateway has one thread, which runs the event
+loop. With it, it has two:
+
+| Thread | Name | Waits in | Does |
+|---|---|---|---|
+| 1, the main thread | `app channel` | `MsgReceive()` | serves local processes, at the priority of the client it serves |
+| 2 | `event loop` | `select()` | reads the buses, runs the routes and timers, opens, checks and closes the ports, takes the signals |
+
+The first thread is the one that receives, so tools that show a
+process's first thread show the server's state. One mutex guards the
+core, the ports and the ring. The event loop holds it except while it
+waits in `select()`; the channel thread holds it while it handles one
+message or pulse. Its replies never wait for anything, so a held
+request costs no thread. Only the event loop opens and closes ports, so
+its descriptors stay valid while it waits. A send from the channel that
+finds a port broken leaves the error for the event loop, which closes
+the port on its next pass.
+
 ## Testing on the host
 
-`make check` builds the C99 layers with the host compiler and runs:
+`make check` builds the portable layers with the host compiler and runs:
 
-- unit tests of the codec, the parser, the routing table and the core;
+- unit tests of the codec, the parser, the routing table, the core, the
+  frame ring and the app channel's messages;
 - the demo scenarios on a fake bench (`tests/bench.c`): fake CAN,
   10BASE-T1S and local buses and a fake clock behind `struct gw_env`,
   driven by short scripts such as this one, with the demo file:
@@ -166,5 +228,7 @@ The speed rule takes the same path the other way: from CAN to
   at 30 expect can fd brs 0x220 02 02
   expect t1s 0x220 02 02
   ```
+
+  and the same bench with the layers file (`tests/test_layers.c`).
 
 CI runs them with the address and undefined-behaviour sanitizers.

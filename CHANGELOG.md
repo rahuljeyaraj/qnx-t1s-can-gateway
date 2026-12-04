@@ -46,10 +46,23 @@ The first release.
   timing that every node on the bus shares, set again after each start
   of the CAN instance. The driver's own timing did not read the chassis
   node's frames.
+- The app channel: with the key `app_channel`, local processes read
+  frames from both buses and send frames to them through a QNX
+  message-passing channel attached by that name (`ZW_GW_WAIT`,
+  `ZW_GW_SEND`, in `src/gw_app_msg.h`). The gateway keeps the last 64
+  frames the buses delivered, each with a sequence number, and answers
+  a waiting process when frames it wants arrive or the buses go up or
+  down, so a process never polls and the gateway keeps no state for it.
+  The thread that serves the channel runs at the priority of its client.
+- `config/layers.conf.example`, the configuration of the layered car
+  bench: the app channel and one route, the speed from CAN to
+  10BASE-T1S.
+- `gw-app`, a test client of the app channel.
 - `gw-inject`, a test tool that sends and receives IEEE 1722 ACF CAN
   messages over raw Ethernet or UDP.
-- Host tests of the codec, the configuration parser, the routing table
-  and the gateway core, with a fake two-bus bench that plays the demo
+- Host tests of the codec, the configuration parser, the routing table,
+  the gateway core, the frame ring and the app channel's messages, with
+  a fake two-bus bench that plays the demo and the layers configurations
   (`make check`), and documents on building, usage, the wire format,
   the architecture and testing in `docs/`.
 

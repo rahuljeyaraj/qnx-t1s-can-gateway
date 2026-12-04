@@ -20,7 +20,7 @@ fail.
 - From a build of [qnx/socketcan](https://github.com/qnx/socketcan):
   `mods-can.so`, `devs-can-vcan.so`, and the sample programs `can-write`
   and `can-read`.
-- `t1s-gateway` and `gw-inject` from this repository
+- `t1s-gateway`, `gw-inject` and `gw-app` from this repository
   ([build.md](build.md)).
 - `tcpdump`, and Wireshark on a PC to read its captures (optional).
 
@@ -52,6 +52,10 @@ Two configuration files, both made from
 With `udp.conf` the gateway also receives the datagrams it sends to
 `127.0.0.1`. It recognises them by their `stream_id` and counts them as
 `self` on the `t1s` bus.
+
+A third file, `app.conf`, is
+[config/layers.conf.example](../config/layers.conf.example) with
+`can vcan0`, for the app channel.
 
 ## gw-inject
 
@@ -142,6 +146,32 @@ With `udp.conf`, `can-read` as above, and the local feed printed by
 | then `SOCK=/can ifconfig vcan0 up` | the log shows `can: vcan0: open` and `can: down -> up`; frames are routed again |
 | the same with `status_interval 0` and no traffic | the same lines, within `reopen` milliseconds: the health check finds the interface down without a frame to send |
 | `SOCK=/alt ifconfig lan865x0 down`, then `up` (root) | `t1s: lan865x0: Network is down; closing` and `t1s: up -> down`; after `up`, `t1s: lan865x0: open` and `t1s: down -> up` |
+
+### The app channel
+
+Start the gateway with `app.conf`, and in other shells:
+
+```sh
+t1s-gateway -v -c app.conf
+gw-app -w can:0x320,can:0x330,t1s:0x130     # waits and prints
+SOCK=/can can-read -f 0x240,0x7ff vcan0
+gw-inject -l -b /alt/dev/bpf
+```
+
+| Action | Pass |
+|---|---|
+| the start | the log shows `app channel t1s-gateway: open`; `ls /dev/name/local` lists `t1s-gateway`; `gw-app -w` prints `bus_up 3` |
+| `SOCK=/can can-write -i 0x320 -d fc180107 vcan0` | `gw-app -w` prints `can 320 [4] fc 18 01 07` |
+| `SOCK=/can can-write -i 0x330 -d 0190001407 vcan0` | `gw-app -w` prints `can 330 [5] 01 90 00 14 07`; `gw-inject` prints `330 [5] 01 90 00 14 07 (self)`: route `speed` |
+| `gw-app can 0x240 ff9c0007` | exit status 0; `can-read` shows 0x240 with `ff 9c 00 07` |
+| `gw-app t1s 0x230 00ff0050000a` | exit status 0; `gw-inject` prints `230 [6] 00 ff 00 50 00 0a (self)` |
+| `gw-app -f can 0x330 0190001407000000ff9c000000000000` | `can-read` shows a CAN FD frame of 16 bytes with bit rate switching |
+| `gw-app can 0x240 010203040506070809` | `gw-app: ZW_GW_SEND: Invalid argument`: 9 bytes is no classic frame |
+| `SOCK=/can ifconfig vcan0 down` (root) | `gw-app -w` prints `bus_up 2`; `gw-app can 0x240 01` prints `gw-app: ZW_GW_SEND: Network is down`; after `up`, `bus_up 3` |
+| Ctrl-C on `gw-app -w` | it exits; at the gateway's exit the channel's `unblocked` counter is 1 |
+| a second `t1s-gateway -c app.conf` | it logs `app channel t1s-gateway: name_attach: File exists` and exits with status 1; the first keeps running |
+| `pidin -p <pid of t1s-gateway>` | two threads; thread 1 in `RECEIVE` while no client is served |
+| `kill -TERM <pid of t1s-gateway>` | `gw-app -w` ends with an error; the log shows the counters, `ring: last …` and the channel's line; exit status 0 |
 
 Stopping an io-sock instance and the gateway itself are checked with
 the service set-up, where `plms` starts them again: see "Running as a

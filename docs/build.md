@@ -5,8 +5,8 @@ SPDX-License-Identifier: Apache-2.0
 
 # Building
 
-The gateway, `t1s-gateway`, and its test tool, `gw-inject`, are built
-with `qcc` from your own QNX Software Development Platform (SDP) 8.0
+The gateway, `t1s-gateway`, and its test tools, `gw-inject` and
+`gw-app`, are built with `qcc` from your own QNX Software Development Platform (SDP) 8.0
 installation. This repository contains no SDP files.
 
 ## What you need
@@ -37,8 +37,8 @@ SDP's `make` on the `PATH`. `SOCKETCAN_INC` names the directory that
 holds `hw/socketcan.h`. Without either, `make` stops and says what is
 missing.
 
-The results are `build/aarch64le/t1s-gateway` and
-`build/aarch64le/gw-inject`. Each carries its use message and version,
+The results are `build/aarch64le/t1s-gateway`,
+`build/aarch64le/gw-inject` and `build/aarch64le/gw-app`. Each carries its use message and version,
 so on the target
 
 ```sh
