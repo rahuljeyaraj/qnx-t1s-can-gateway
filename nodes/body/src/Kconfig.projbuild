@@ -1,0 +1,325 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# The body node's settings, shown by "pio run -t menuconfig". The
+# defaults match the wiring in nodes/body/README.md. Every time, speed
+# and angle is a setting to tune on the bench, not a measured value.
+
+menu "Body node"
+
+menu "Pins"
+
+config BODY_PIN_SPI_SCLK
+	int "SPI SCLK to the Click (XIAO D8)"
+	range 0 48
+	default 7
+
+config BODY_PIN_SPI_MISO
+	int "SPI MISO, the Click's SDO (XIAO D9)"
+	range 0 48
+	default 8
+
+config BODY_PIN_SPI_MOSI
+	int "SPI MOSI, the Click's SDI (XIAO D10)"
+	range 0 48
+	default 9
+
+config BODY_PIN_SPI_CS
+	int "Click chip select (XIAO D3)"
+	range 0 48
+	default 4
+
+config BODY_PIN_INT
+	int "Click interrupt, active low (XIAO D1)"
+	range 0 48
+	default 2
+
+config BODY_PIN_RST
+	int "Click reset, active low (XIAO D0)"
+	range 0 48
+	default 1
+
+config BODY_PIN_PIXELS
+	int "WS2812 chain data in (XIAO D2)"
+	range 0 48
+	default 3
+
+config BODY_PIN_VENT
+	int "Vent servo signal (XIAO D4)"
+	range 0 48
+	default 5
+
+config BODY_PIN_STEP
+	int "A4988 STEP (XIAO back pad MTCK)"
+	range 0 48
+	default 39
+
+config BODY_PIN_DIR
+	int "A4988 DIR (XIAO back pad MTDO)"
+	range 0 48
+	default 40
+
+config BODY_PIN_EN
+	int "A4988 EN, active low (XIAO back pad MTDI)"
+	range 0 48
+	default 41
+
+config BODY_PIN_LED
+	int "Status LED, or -1 for none"
+	range -1 48
+	default 21
+	help
+	  The XIAO ESP32S3's own user LED is on GPIO21.
+
+config BODY_LED_ACTIVE_LOW
+	bool "The status LED pin lights the LED when low"
+	default y
+	help
+	  True for the XIAO ESP32S3's user LED.
+
+config BODY_PIN_BUTTON
+	int "Self-test button to ground, or -1 for none"
+	range -1 48
+	default 0
+	help
+	  The XIAO's BOOT button is on GPIO0. Pressed after start-up, it
+	  runs the self-test. Held down during a reset, it starts the
+	  chip's download mode instead, as always.
+
+endmenu
+
+menu "10BASE-T1S"
+
+config BODY_SPI_HZ
+	int "SPI clock in Hz"
+	range 1000000 25000000
+	default 20000000
+	help
+	  The LAN8650/1 takes at most 25 MHz.
+
+choice BODY_CS
+	prompt "Chip select"
+	default BODY_CS_GPIO
+	help
+	  The MAC-PHY needs a set-up time from chip select going low to
+	  the first clock edge (LAN8650/1 data sheet, SPI timing). On the
+	  Two-Wire ETH Click, transistor Q1 (it drives the chip select LED)
+	  slows the chip select edge down; the lan865x component's README
+	  says ESP32 boards need Q1 removed.
+
+config BODY_CS_GPIO
+	bool "GPIO, with a set-up time"
+	help
+	  The node drives chip select as a GPIO, waits the set-up time,
+	  then starts the transfer, so that the slow edge has settled
+	  before the first clock edge. Meant for a Click with Q1 in place.
+
+config BODY_CS_SPI
+	bool "SPI controller"
+	help
+	  The SPI controller drives chip select, with no set-up time. Only
+	  for a Click with Q1 removed.
+
+endchoice
+
+config BODY_CS_SETUP_US
+	int "Chip select set-up time in microseconds"
+	depends on BODY_CS_GPIO
+	range 0 100
+	default 1
+
+config BODY_MAC
+	string "MAC address of the node"
+	default "02:00:00:00:00:02"
+	help
+	  The MAC-PHY has no address of its own. The default is a locally
+	  administered one; every node on the bus needs its own.
+
+config BODY_IP
+	string "IPv4 address of the node"
+	default "192.0.2.10"
+	help
+	  A static address on the 10BASE-T1S subnet, so that the node
+	  answers ping. The frames to and from the gateway are raw
+	  Ethernet and need no address.
+
+config BODY_NETMASK
+	string "IPv4 netmask"
+	default "255.255.255.0"
+
+config BODY_PLCA_ID
+	int "PLCA node ID, 0 coordinator, 255 PLCA off"
+	range 0 255
+	default 0
+	help
+	  The body node is the bus's PLCA coordinator, ID 0. The other
+	  nodes are followers with IDs below the node count.
+
+config BODY_PLCA_COUNT
+	int "PLCA node count (coordinator only)"
+	range 1 255
+	default 3
+
+config BODY_PLCA_TO
+	int "PLCA transmit opportunity timer, in bit times"
+	range 1 255
+	default 32
+	help
+	  Must be the same on every node of the bus.
+
+config BODY_ACF_DST
+	string "Destination MAC address of the frames sent"
+	default "91:e0:f0:00:01:00"
+	help
+	  The gateway's t1s_dst. The node also accepts frames sent to it.
+
+config BODY_ACF_BUS_ID
+	int "can_bus_id, sent and accepted"
+	range 0 31
+	default 1
+	help
+	  The gateway's bus_id: it accepts only messages with its own.
+
+endmenu
+
+menu "Pixels"
+
+config BODY_PX_LIMIT_MA
+	int "Current limit for the whole chain, in mA"
+	range 10 2000
+	default 200
+	help
+	  The node scales every frame down so that its estimated current
+	  stays within this limit. The few mA each pixel draws when dark
+	  come on top.
+
+config BODY_PX_MA_PER_CHANNEL
+	int "Current of one pixel at full red, green or blue, in mA"
+	range 1 60
+	default 20
+
+endmenu
+
+menu "Speed needle"
+
+config BODY_NEEDLE_STEPS_REV
+	int "Steps per turn of the motor"
+	range 200 6400
+	default 3200
+	help
+	  200 full steps a turn at 1/16 step: MS1, MS2 and MS3 of the
+	  A4988 tied high.
+
+config BODY_NEEDLE_FULL_DEG
+	int "Needle travel from 0 to 120 km/h, in degrees"
+	range 10 350
+	default 240
+
+config BODY_NEEDLE_INVERT
+	bool "Swap the direction"
+	default n
+	help
+	  Set this if the needle turns the wrong way. Swapping one coil's
+	  two wires does the same.
+
+config BODY_NEEDLE_HOME
+	bool "Home against the zero stop at start-up"
+	default y
+	help
+	  The needle turns back towards zero by more than its whole
+	  travel, slowly, so that it ends against the printed zero stop
+	  wherever it started. Without this, the needle must be at zero
+	  when the node starts.
+
+config BODY_NEEDLE_HOME_DEG
+	int "Homing turn, in degrees"
+	depends on BODY_NEEDLE_HOME
+	range 10 360
+	default 270
+
+config BODY_NEEDLE_VMAX
+	int "Top speed, in steps per 10 ms"
+	range 1 200
+	default 40
+
+config BODY_NEEDLE_ACCEL
+	int "Change of speed, in steps per 10 ms, each 10 ms"
+	range 1 50
+	default 2
+
+config BODY_NEEDLE_HOME_VMAX
+	int "Homing speed, in steps per 10 ms"
+	range 1 200
+	default 10
+
+config BODY_NEEDLE_IDLE_OFF_MS
+	int "Turn the driver off this long after the needle stops (ms), 0 never"
+	range 0 60000
+	default 1000
+	help
+	  With the driver off the motor draws no current and the needle
+	  rests on the motor's own holding force. The driver keeps its
+	  step position, so the needle comes back to it when the driver
+	  is on again.
+
+endmenu
+
+menu "Vent flap"
+
+config BODY_VENT_CLOSED_DDEG
+	int "Servo angle for a shut vent, in 0.1 degrees"
+	range 0 1800
+	default 450
+
+config BODY_VENT_OPEN_DDEG
+	int "Servo angle for an open vent, in 0.1 degrees"
+	range 0 1800
+	default 1350
+
+config BODY_VENT_RATE_DDEG_S
+	int "Fastest movement, in 0.1 degrees a second"
+	range 10 6000
+	default 900
+
+config BODY_SERVO_MIN_US
+	int "Servo pulse at 0 degrees, in microseconds"
+	range 300 3000
+	default 500
+
+config BODY_SERVO_MAX_US
+	int "Servo pulse at 180 degrees, in microseconds"
+	range 300 3000
+	default 2500
+
+endmenu
+
+menu "Times"
+
+config BODY_LIGHT_TIMEOUT_MS
+	int "LIGHT_CMD counts as lost after (ms)"
+	range 100 60000
+	default 1000
+
+config BODY_SPEED_TIMEOUT_MS
+	int "CHASSIS_SPEED counts as lost after (ms)"
+	range 100 60000
+	default 1000
+
+config BODY_GW_TIMEOUT_MS
+	int "GW_STATUS counts as lost after (ms)"
+	range 100 60000
+	default 1000
+
+config BODY_STATUS_MS
+	int "BODY_STATUS period (ms)"
+	range 10 60000
+	default 200
+
+config BODY_LOG_S
+	int "Log the counters this often (s), 0 never"
+	range 0 3600
+	default 10
+
+endmenu
+
+endmenu

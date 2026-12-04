@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Components from the ESP Component Registry, downloaded at build time.
+# The exact versions and hashes are in ../dependencies.lock.
+dependencies:
+  idf: ">=6.0"
+  # LAN8650/1 MAC-PHY driver, Apache-2.0
+  espressif/lan865x: "==0.2.0"
+  # WS2812 pixels on RMT, Apache-2.0
+  espressif/led_strip: "==3.1.1"
