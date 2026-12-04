@@ -24,6 +24,9 @@
 #ifndef DEMO_CONF
 #error "DEMO_CONF names config/demo.conf.example; see tests/Makefile"
 #endif
+#ifndef LAYERS_CONF
+#error "LAYERS_CONF names config/layers.conf.example; see tests/Makefile"
+#endif
 #ifndef T_BUILD_DIR
 #error "T_BUILD_DIR names the build directory; see tests/Makefile"
 #endif
@@ -282,6 +285,41 @@ test_demo_file(void)
 	T_EQ_U32(r->from, GW_BUS_CAN);
 	T_EQ_U32(r->to, ROUTE_TO(GW_BUS_T1S) | ROUTE_TO(GW_BUS_LOCAL));
 	T_EQ_U32(r->min_interval_ms, 50);
+}
+
+static void
+test_layers_file(void)
+{
+	struct gw_route *r;
+	struct msgs m;
+
+	memset(&m, 0, sizeof(m));
+	if (!T_EQ_U32(conf_load(&conf, LAYERS_CONF, collect, &m), 0)) {
+		t_diag("%s", m.last);
+		return;
+	}
+	T_EQ_U32(m.errors + m.warnings, 0);
+	T_ASSERT(strcmp(conf.can_if, "can0") == 0);
+	T_ASSERT(strcmp(conf.can_sock, "/can") == 0);
+	T_ASSERT(strcmp(conf.t1s_if, "lan865x0") == 0);
+	T_ASSERT(strcmp(conf.t1s_bpf, "/alt/dev/bpf") == 0);
+	T_EQ_U32(conf.bus_id, 1);
+	T_EQ_U32(conf.local_port, 0);
+	T_EQ_U32(conf.status_interval_ms, 100);
+	T_ASSERT(strcmp(conf.app_channel, "t1s-gateway") == 0);
+	if (!T_EQ_U32(conf.nroutes, 1))
+		return;
+
+	r = &conf.routes[0];
+	T_ASSERT(strcmp(r->name, "speed") == 0);
+	T_EQ_U32(r->from, GW_BUS_CAN);
+	T_EQ_U32(r->match_id, 0x330);
+	T_EQ_U32(r->mask, GW_SFF_MASK);
+	T_EQ_U32(r->to, ROUTE_TO(GW_BUS_T1S));
+	T_ASSERT(r->out_id == ROUTE_KEEP);
+	T_EQ_U32(r->map_n, 0);
+	T_EQ_U32(r->min_interval_ms, 0);
+	T_EQ_U32(r->timeout_ms, 0);
 }
 
 static void
@@ -694,6 +732,7 @@ static const struct t_case cases[] = {
 	T_CASE(test_timeout_frame_id),
 	T_CASE(test_same_bus_allowed),
 	T_CASE(test_demo_file),
+	T_CASE(test_layers_file),
 	T_CASE(test_warn_fd_to_classic),
 	T_CASE(test_errors),
 	T_CASE(test_limits),

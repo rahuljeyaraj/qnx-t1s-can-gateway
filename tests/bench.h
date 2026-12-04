@@ -49,5 +49,7 @@
  * every command passed; reports each failure through the test harness.
  */
 bool bench_run(const char *name, const char *conf, const char *script);
+/* The same, with the configuration file at path. */
+bool bench_run_file(const char *name, const char *path, const char *script);
 
 #endif /* BENCH_H */

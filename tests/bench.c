@@ -466,8 +466,9 @@ conf_msg(void *arg, enum gw_log level, const char *msg)
 		t_diag("%s", msg);
 }
 
-bool
-bench_run(const char *name, const char *conf, const char *script)
+/* Runs script under the file at path, or else the configuration text conf. */
+static bool
+run(const char *name, const char *path, const char *conf, const char *script)
 {
 	char line[SCRIPT_LINE_MAX];
 	const char *nl;
@@ -476,8 +477,8 @@ bench_run(const char *name, const char *conf, const char *script)
 
 	memset(&b, 0, sizeof(b));
 	b.name = name;
-	if (conf == NULL)
-		error = conf_load(&b.conf, DEMO_CONF, conf_msg, NULL);
+	if (path != NULL)
+		error = conf_load(&b.conf, path, conf_msg, NULL);
 	else
 		error = conf_parse(&b.conf, conf, strlen(conf), name, conf_msg,
 		    NULL);
@@ -507,4 +508,16 @@ bench_run(const char *name, const char *conf, const char *script)
 	if (!b.failed)
 		cmd_none();
 	return (!b.failed);
+}
+
+bool
+bench_run(const char *name, const char *conf, const char *script)
+{
+	return (run(name, conf == NULL ? DEMO_CONF : NULL, conf, script));
+}
+
+bool
+bench_run_file(const char *name, const char *path, const char *script)
+{
+	return (run(name, path, NULL, script));
 }
