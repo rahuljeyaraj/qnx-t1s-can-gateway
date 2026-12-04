@@ -136,7 +136,10 @@ catalogue, not a standard.
   from another node over raw Ethernet have not been received yet; the
   direction from 10BASE-T1S to CAN has been tested over UDP on the
   gateway's own machine.
-- Zephyr applications for test nodes are not part of this release.
+- The body node firmware in [nodes/](nodes/README.md) has been built,
+  its logic tested on the build machine, and it has run on its board
+  with nothing wired to it. It has not run with a Click or on a bus
+  yet.
 - One CAN interface and one 10BASE-T1S interface per gateway process.
 - The app channel serves processes on the same machine only: its
   messages are in the host's byte order. Only 11-bit identifiers can be

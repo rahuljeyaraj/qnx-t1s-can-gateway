@@ -8,5 +8,6 @@
 # components PlatformIO downloads for the nodes and the Zephyr workspace
 # are not ours.
 skip = ./LICENSE,./LICENSES,./build,./nodes/build,./nodes/*/.pio,./nodes/*/managed_components,./nodes/*/sdkconfig.*,./.west,./zephyr,./modules,./bootloader,./tools/net-tools
-# Names, not typos: FreeBSD's <sys/systm.h> in .clang-format.
-ignore-words-list = systm
+# Names, not typos: FreeBSD's <sys/systm.h> in .clang-format, and the
+# WS2812's data out pin, DOUT, in nodes/body/README.md.
+ignore-words-list = systm,dout

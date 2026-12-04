@@ -72,5 +72,13 @@ The first release.
   servo where it is when they stop. It runs without the CAN board and has
   a serial self-test for checking the wiring. CI builds it, and its logic
   has host tests.
+- Firmware for a body node in `nodes/body` (ESP-IDF, Seeed XIAO ESP32S3
+  with a Two-Wire ETH Click), the 10BASE-T1S bus's PLCA coordinator. It
+  shows a cabin light and hazard lights on WS2812 rings from `LIGHT_CMD`
+  (0x230), moves a vent flap from `VENT_CMD` (0x232) and a speed needle
+  on a stepper from `CHASSIS_SPEED` (0x330), and reports them in
+  `BODY_STATUS` (0x130). A USB console and a self-test drive every
+  output without the bus. CI builds it; its logic is part of the host
+  tests.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
