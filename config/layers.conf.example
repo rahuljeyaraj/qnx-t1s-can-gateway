@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# t1s-gateway configuration for the layered car bench: a body node on
+# 10BASE-T1S, a chassis node on CAN FD, and local processes that reach
+# both buses through the gateway's app channel. docs/usage.md describes
+# every key and the frames. The CAN identifiers are this project's own
+# demo catalogue, not a standard, and the times are example settings.
+
+can             can0
+can_sock        /can
+t1s             lan865x0
+t1s_mode        l2
+t1s_bpf         /alt/dev/bpf
+t1s_dst         91:e0:f0:00:01:00
+bus_id          1
+stream_index    1
+status_interval 100
+reopen          1000
+log             info
+
+# Local processes open this name with name_open(). They wait for the
+# frames they want and send their own through it, with no route:
+#   BODY_STATUS   0x130  10BASE-T1S, body node to processes
+#   LIGHT_CMD     0x230  processes to the body node on 10BASE-T1S
+#   VENT_CMD      0x232  processes to the body node on 10BASE-T1S
+#   HAND_WHEEL    0x320  CAN, chassis node to processes
+#   WHEEL_CMD     0x240  processes to the chassis node on CAN
+#   CHASSIS_SPEED 0x330  CAN, chassis node to processes, and the route
+app_channel     t1s-gateway
+
+# Speed. The chassis node sends CHASSIS_SPEED (0x330, 16 bytes, CAN FD
+# with bit rate switching); the gateway passes it to the body node
+# unchanged, for its speed needle.
+route speed
+	from		can 0x330
+	to		t1s
+end
