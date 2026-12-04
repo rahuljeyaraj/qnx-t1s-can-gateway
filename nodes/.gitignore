@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Made by PlatformIO and ESP-IDF in each node's directory: build output,
+# downloaded components and the generated sdkconfig. sdkconfig.defaults
+# and dependencies.lock are kept.
+/*/.pio/
+/*/managed_components/
+/*/sdkconfig.*
+!/*/sdkconfig.defaults
