@@ -65,5 +65,12 @@ The first release.
   a fake two-bus bench that plays the demo and the layers configurations
   (`make check`), and documents on building, usage, the wire format,
   the architecture and testing in `docs/`.
+- `nodes/chassis`, firmware for a chassis node on CAN FD: a Seeed Studio
+  XIAO RP2350 with a Soldered 333020 board (Arduino-Pico, PlatformIO).
+  It sends a steering potentiometer's angle and a speed knob's speed,
+  moves a front-axle servo from the frames it receives, and holds the
+  servo where it is when they stop. It runs without the CAN board and has
+  a serial self-test for checking the wiring. CI builds it, and its logic
+  has host tests.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
