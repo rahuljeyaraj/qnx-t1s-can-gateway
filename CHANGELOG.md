@@ -44,8 +44,8 @@ The first release.
 - `config/can.conf.example` and `config/can-setup.sh.example`, which
   set up an MCP2518FD board: its io-sock configuration, and the bit
   timing that every node on the bus shares, set again after each start
-  of the CAN instance. The driver's own timing did not read the chassis
-  node's frames.
+  of the CAN instance once its interface is there. The driver's own
+  timing did not read the chassis node's frames.
 - `gw-inject`, a test tool that sends and receives IEEE 1722 ACF CAN
   messages over raw Ethernet or UDP.
 - Host tests of the codec, the configuration parser, the routing table

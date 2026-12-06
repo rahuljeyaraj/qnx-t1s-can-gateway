@@ -36,6 +36,19 @@ if ! waitfor $CAN_SOCK/dev/socket 30; then
 	exit 1
 fi
 
+# The driver makes the interface a moment after the instance's socket
+# appears, and ifconfig and canctrl fail on an interface that is not
+# there yet. Wait for it, up to 10 s.
+i=0
+while ! ifconfig $IF >/dev/null 2>&1; do
+	i=$((i + 1))
+	if [ $i -gt 100 ]; then
+		echo "can-setup: $IF did not appear in $CAN_SOCK" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+
 # The driver takes a new timing only while the interface is down. It
 # needs all six values or none: with none it calculates its own.
 ifconfig $IF down
