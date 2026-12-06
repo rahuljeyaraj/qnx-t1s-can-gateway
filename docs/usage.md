@@ -143,7 +143,10 @@ runs under `can-mcp25xxfd` from qnx/socketcan. Three things set it up.
    change it. Give `dev0` `cpha=0`, `cpol=0`, `word_width=8` and
    `bit_order=msb`, with a clock of 4 MHz to start, and start
    `spi-bcm2711` with that file. The 10BASE-T1S driver sets its own mode
-   on `dev1`, so `dev1` stays as it is.
+   on `dev1`, so `dev1` stays as it is. Leave its `hw.lan865x.cs_gpio`
+   at the default, `-1`, so that the SPI controller drives both chip
+   selects. With a GPIO chip select, CAN transfers on `dev0` also reach
+   the MAC-PHY on `dev1`, and 10BASE-T1S stops working.
 2. **The CAN instance.** Start io-sock with
    [config/can.conf.example](../config/can.conf.example):
    ```sh
