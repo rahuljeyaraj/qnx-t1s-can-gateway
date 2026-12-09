@@ -10,7 +10,7 @@ can             can0
 can_sock        /can
 t1s             lan865x0
 t1s_mode        l2
-t1s_bpf         /alt/dev/bpf
+t1s_bpf         /t1s/dev/bpf
 t1s_dst         91:e0:f0:00:01:00
 bus_id          1
 stream_index    1

@@ -33,9 +33,9 @@ Transport:
  -u address  UDP. Sending: the destination address. Listening: the
              local address to receive on (0.0.0.0 for any).
  -p port     UDP port (default 17220).
- -S prefix   io-sock instance of the UDP socket, such as /alt (default:
+ -S prefix   io-sock instance of the UDP socket, such as /t1s (default:
              the SOCK environment variable).
- -b bpf      Raw Ethernet through this BPF device, such as /alt/dev/bpf.
+ -b bpf      Raw Ethernet through this BPF device, such as /t1s/dev/bpf.
  -i ifname   The 10BASE-T1S interface (default lan865x0).
  -d mac      Raw Ethernet: destination (default 91:e0:f0:00:01:00).
 

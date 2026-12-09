@@ -11,7 +11,7 @@ machine; only the ports to the two buses and the process around them
 use QNX headers.
 
 ```
- io-sock "/can"                          io-sock "/alt"
+ io-sock "/can"                          io-sock "/t1s"
  SocketCAN module + CAN FD driver        10BASE-T1S driver (devs-lan865x)
         |  can0: CAN_RAW socket                 |  lan865x0: BPF device
         |                                       |  (or UDP port 17220)

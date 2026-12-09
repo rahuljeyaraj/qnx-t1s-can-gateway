@@ -74,7 +74,7 @@ Results are pass or fail, as described in
 Build the gateway as in [docs/build.md](docs/build.md) and copy
 `t1s-gateway` and [config/demo.conf.example](config/demo.conf.example)
 to the Pi. Start the two io-sock instances, `/can` with the CAN driver
-and `/alt` with the 10BASE-T1S driver, as root, and let the gateway's
+and `/t1s` with the 10BASE-T1S driver, as root, and let the gateway's
 user use the BPF device:
 [docs/testing.md](docs/testing.md#set-up) shows each command, with a
 virtual CAN interface if there is no CAN board. Then, as that user:

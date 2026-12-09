@@ -165,8 +165,8 @@ mac_by_name(const char *ifname, const char *sock, uint8_t *mac)
 
 /*
  * Writes the io-sock prefix of the instance that owns BPF device path:
- * each instance creates its device as <prefix>/dev/bpf, so "/alt/dev/bpf"
- * gives "/alt", and "/dev/bpf" gives "" (the default instance).
+ * each instance creates its device as <prefix>/dev/bpf, so "/t1s/dev/bpf"
+ * gives "/t1s", and "/dev/bpf" gives "" (the default instance).
  */
 static void
 bpf_prefix(const char *path, char *prefix, size_t size)
