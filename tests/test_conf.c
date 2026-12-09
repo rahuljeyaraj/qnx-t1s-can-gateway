@@ -121,10 +121,10 @@ test_every_key(void)
 	    "can_sock \"\"\n"
 	    "t1s lan865x1\n"
 	    "t1s_mode udp\n"
-	    "t1s_bpf /alt/dev/bpf\n"
+	    "t1s_bpf /t1s/dev/bpf\n"
 	    "t1s_dst 02:00:00:00:00:0A\n"
 	    "t1s_peer 192.0.2.255\n"
-	    "t1s_sock /alt\n"
+	    "t1s_sock /t1s\n"
 	    "bus_id 0x1f\n"
 	    "stream_index 0XfFfF\n"
 	    "local_port 17221\n"
@@ -161,11 +161,11 @@ test_every_key(void)
 	T_ASSERT(strcmp(conf.can_sock, "") == 0);
 	T_ASSERT(strcmp(conf.t1s_if, "lan865x1") == 0);
 	T_EQ_U32(conf.t1s_mode, CONF_T1S_UDP);
-	T_ASSERT(strcmp(conf.t1s_bpf, "/alt/dev/bpf") == 0);
+	T_ASSERT(strcmp(conf.t1s_bpf, "/t1s/dev/bpf") == 0);
 	T_EQ_BYTES(conf.t1s_dst, dst, 6);
 	T_ASSERT(conf.has_t1s_peer);
 	T_EQ_BYTES(conf.t1s_peer, peer, 4);
-	T_ASSERT(strcmp(conf.t1s_sock, "/alt") == 0);
+	T_ASSERT(strcmp(conf.t1s_sock, "/t1s") == 0);
 	T_EQ_U32(conf.bus_id, 31);
 	T_EQ_U32(conf.stream_index, 65535);
 	T_EQ_U32(conf.local_port, 17221);
@@ -256,7 +256,7 @@ test_demo_file(void)
 	}
 	T_EQ_U32(m.errors + m.warnings, 0);
 	T_ASSERT(strcmp(conf.can_sock, "/can") == 0);
-	T_ASSERT(strcmp(conf.t1s_bpf, "/alt/dev/bpf") == 0);
+	T_ASSERT(strcmp(conf.t1s_bpf, "/t1s/dev/bpf") == 0);
 	T_EQ_U32(conf.local_port, 17221);
 	T_EQ_U32(conf.status_interval_ms, 100);
 	if (!T_EQ_U32(conf.nroutes, 2))

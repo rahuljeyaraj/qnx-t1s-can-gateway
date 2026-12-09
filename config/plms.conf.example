@@ -50,15 +50,15 @@ component "t1s_sock" {
     task "main" {
         // The 10BASE-T1S driver from qnx-t1s and its configuration.
         command = "/system/bin/io-sock"
-        args = "-o prefix=/alt,config=/data/t1s-gateway/lan865x.conf -d /data/t1s-gateway/devs-lan865x.so"
+        args = "-o prefix=/t1s,config=/data/t1s-gateway/lan865x.conf -d /data/t1s-gateway/devs-lan865x.so"
         exec()
     }
     task "addr" {
         // An address is needed only for t1s_mode udp.
         command = "/system/bin/ifconfig"
         args = "lan865x0 192.0.2.1/24 up"
-        env = ["SOCK=/alt"]
-        waitfor_pathname("/alt/dev/socket", 100, 5000)
+        env = ["SOCK=/t1s"]
+        waitfor_pathname("/t1s/dev/socket", 100, 5000)
         exec_expect_exit(0, 5000)
     }
     task "acl" {
@@ -66,8 +66,8 @@ component "t1s_sock" {
         // gateway's user (uid 1000, qnxuser) use it again. The gateway
         // keeps running and opens the device once it may.
         command = "/proc/boot/setfacl"
-        args = "-m u:1000:rw /alt/dev/bpf"
-        waitfor_pathname("/alt/dev/bpf", 100, 5000)
+        args = "-m u:1000:rw /t1s/dev/bpf"
+        waitfor_pathname("/t1s/dev/bpf", 100, 5000)
         exec_expect_exit(0, 5000)
     }
     task "recovery" {

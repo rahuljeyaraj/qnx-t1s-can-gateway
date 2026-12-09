@@ -16,7 +16,7 @@ GW_USER=qnxuser
 # The CAN instance's socket node and the 10BASE-T1S instance's BPF
 # device, as can_sock and t1s_bpf in the configuration file name them.
 CAN_NODE=/can/dev/socket
-T1S_BPF=/alt/dev/bpf
+T1S_BPF=/t1s/dev/bpf
 
 for p in $CAN_NODE $T1S_BPF; do
 	if ! waitfor $p 30; then

@@ -91,7 +91,7 @@ while the other keeps working:
 | Instance | Holds | Started with |
 |---|---|---|
 | `/can` | QNX's SocketCAN module and a CAN driver: `can0` | `io-sock -m <dir>/mods-can.so -d <dir>/<CAN driver>.so -o prefix=/can` |
-| `/alt` | the 10BASE-T1S driver from qnx-t1s: `lan865x0` | `io-sock -o prefix=/alt,config=<lan865x.conf> -d <dir>/devs-lan865x.so` |
+| `/t1s` | the 10BASE-T1S driver from qnx-t1s: `lan865x0` | `io-sock -o prefix=/t1s,config=<lan865x.conf> -d <dir>/devs-lan865x.so` |
 
 The demo configuration uses these names. One instance with both drivers
 works too: leave `can_sock` at `""` and set `t1s_bpf` to that
@@ -103,12 +103,12 @@ As root:
 2. Bring up the 10BASE-T1S interface. An address is needed only for
    `t1s_mode udp`:
    ```sh
-   SOCK=/alt ifconfig lan865x0 inet 192.0.2.1/24 up
+   SOCK=/t1s ifconfig lan865x0 inet 192.0.2.1/24 up
    ```
 3. Let the gateway's user read and write the BPF device. io-sock creates
    it for root only, each time the instance starts:
    ```sh
-   setfacl -m u:<user>:rw /alt/dev/bpf
+   setfacl -m u:<user>:rw /t1s/dev/bpf
    ```
    [config/start-gateway.sh.example](../config/start-gateway.sh.example)
    does this step and starts the gateway as that user.
@@ -215,8 +215,8 @@ component for each, in one module:
 | Component | Runs | Then | When it ends |
 |---|---|---|---|
 | `can_sock` | io-sock `/can` with the SocketCAN module and a CAN driver | creates `vcan0` (for tests; not for a CAN board) | started again, with its tasks |
-| `t1s_sock` | io-sock `/alt` with the 10BASE-T1S driver | sets the address, then the BPF device's access list (task `acl`) | started again, with its tasks |
-| `t1s_gateway` | [config/start-gateway.sh.example](../config/start-gateway.sh.example) | waits for `/can/dev/socket` and `/alt/dev/bpf`, sets the access list, and runs the gateway as `qnxuser` | started again |
+| `t1s_sock` | io-sock `/t1s` with the 10BASE-T1S driver | sets the address, then the BPF device's access list (task `acl`) | started again, with its tasks |
+| `t1s_gateway` | [config/start-gateway.sh.example](../config/start-gateway.sh.example) | waits for `/can/dev/socket` and `/t1s/dev/bpf`, sets the access list, and runs the gateway as `qnxuser` | started again |
 
 Copy the programs, drivers and files to one directory, change the paths
 in both examples to it, save the start script as `start-gateway.sh`
@@ -251,12 +251,12 @@ it:
 |---|---|---|
 | start io-sock | yes | `can_sock`, `t1s_sock` |
 | `ifconfig vcan0 create`, `mtu 72`, the 10BASE-T1S address | yes | `can_sock`, `t1s_sock` |
-| `setfacl` on `/alt/dev/bpf` | yes | `t1s_sock` task `acl`, after every start of `/alt`; the start script, before each start of the gateway |
+| `setfacl` on `/t1s/dev/bpf` | yes | `t1s_sock` task `acl`, after every start of `/t1s`; the start script, before each start of the gateway |
 | run the gateway | no | the start script, with `on -u qnxuser` |
 
-io-sock makes a new BPF device, for root only, whenever `/alt` starts.
+io-sock makes a new BPF device, for root only, whenever `/t1s` starts.
 That is why the access list is set in `t1s_sock`: the gateway keeps
-running across a restart of `/alt` and needs the device open to it
+running across a restart of `/t1s` and needs the device open to it
 again. Until then it logs `Permission denied` once and keeps trying.
 To use another user, change `GW_USER` in the script and the uid in the
 `acl` task.
@@ -273,8 +273,8 @@ With the module running, `can_sock` on `vcan0`, the demo configuration,
 | `pidin -p <gateway pid> -f anUW` | the gateway runs as uid 1000 |
 | `SOCK=/can ifconfig vcan0 down`, then `up` | `can: up -> down`; status frames on 10BASE-T1S say CAN is down, and the 10BASE-T1S side keeps working; after `up`, `can: down -> up` and frames from CAN arrive on 10BASE-T1S again |
 | `kill -9 <pid of the /can io-sock>` | `can: vcan0: Bad file descriptor; closing`; `plms` starts `/can` again and creates `vcan0`; `can: down -> up` without a restart of the gateway |
-| `kill -9 <pid of the /alt io-sock>` | `t1s: …: Bad file descriptor; closing`; status frames on CAN say 10BASE-T1S is down; `plms` starts `/alt` again and runs `addr` and `acl`; `t1s: down -> up` without a restart of the gateway |
-| `SOCK=/alt ifconfig lan865x0 down`, then `up` | `t1s: up -> down`, CAN keeps working; after `up`, `t1s: down -> up` |
+| `kill -9 <pid of the /t1s io-sock>` | `t1s: …: Bad file descriptor; closing`; status frames on CAN say 10BASE-T1S is down; `plms` starts `/t1s` again and runs `addr` and `acl`; `t1s: down -> up` without a restart of the gateway |
+| `SOCK=/t1s ifconfig lan865x0 down`, then `up` | `t1s: up -> down`, CAN keeps working; after `up`, `t1s: down -> up` |
 | `kill -SEGV <pid of t1s-gateway>` | `plms` starts it again, as uid 1000; both buses come up, routes and status frames resume |
 | add a line `bogus 1` to the file, then `kill -HUP <pid>` | the error in the log; the configuration in use stays, and frames are still routed |
 
@@ -301,7 +301,7 @@ The file is plain text, one setting per line:
 | `can_sock` | path, or `""` | `""` | The prefix of the io-sock instance that runs the CAN driver, such as `/can`. `""` means the instance the gateway was started in (the `SOCK` environment variable, or the default one). The gateway sets `SOCK` only while it creates the CAN socket, so the two buses can be in different instances. |
 | `t1s` | interface name | `lan865x0` | The 10BASE-T1S interface. |
 | `t1s_mode` | `l2` or `udp` | `l2` | `l2` sends IEEE 1722 frames as raw Ethernet (EtherType 0x22F0) through BPF; `udp` sends the same packets over UDP port 17220. See [wire-format.md](wire-format.md). |
-| `t1s_bpf` | path | `/dev/bpf` | `l2`: the BPF device of the io-sock instance that runs the 10BASE-T1S driver, such as `/alt/dev/bpf`. Each instance has its own. The gateway reads the interface's MAC address from the instance whose prefix is the part of the path before `/dev/bpf` (here `/alt`). |
+| `t1s_bpf` | path | `/dev/bpf` | `l2`: the BPF device of the io-sock instance that runs the 10BASE-T1S driver, such as `/t1s/dev/bpf`. Each instance has its own. The gateway reads the interface's MAC address from the instance whose prefix is the part of the path before `/dev/bpf` (here `/t1s`). |
 | `t1s_dst` | MAC address | `91:e0:f0:00:01:00` | `l2`: the destination address of the frames the gateway sends. |
 | `t1s_peer` | IPv4 address | none | `udp`: where the datagrams go, one address or the broadcast address of the subnet. Required in `udp` mode. |
 | `t1s_sock` | path, or `""` | `""` | `udp`: the prefix of the io-sock instance of the 10BASE-T1S interface, for the UDP socket and the interface's MAC address. |

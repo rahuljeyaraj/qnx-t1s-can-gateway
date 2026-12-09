@@ -32,9 +32,9 @@ As root, with full paths to the `.so` files:
 io-sock -m mods-can.so -d devs-can-vcan.so -o prefix=/can
 SOCK=/can ifconfig vcan0 create up
 SOCK=/can ifconfig vcan0 mtu 72     # vcan starts with classic CAN only
-io-sock -o prefix=/alt,config=lan865x.conf -d devs-lan865x.so
-SOCK=/alt ifconfig lan865x0 inet 192.0.2.1/24 up
-setfacl -m u:<user>:rw /alt/dev/bpf
+io-sock -o prefix=/t1s,config=lan865x.conf -d devs-lan865x.so
+SOCK=/t1s ifconfig lan865x0 inet 192.0.2.1/24 up
+setfacl -m u:<user>:rw /t1s/dev/bpf
 ```
 
 Everything below runs as `<user>`, except `tcpdump`. Afterwards, stop
@@ -46,8 +46,8 @@ Two configuration files, both made from
 
 | File | Changes to the demo file |
 |---|---|
-| `l2.conf` | none besides `can vcan0`: raw Ethernet through `/alt/dev/bpf` |
-| `udp.conf` | `t1s_mode udp`, `t1s_peer 127.0.0.1` and `t1s_sock /alt`, and no `t1s_bpf` |
+| `l2.conf` | none besides `can vcan0`: raw Ethernet through `/t1s/dev/bpf` |
+| `udp.conf` | `t1s_mode udp`, `t1s_peer 127.0.0.1` and `t1s_sock /t1s`, and no `t1s_bpf` |
 
 With `udp.conf` the gateway also receives the datagrams it sends to
 `127.0.0.1`. It recognises them by their `stream_id` and counts them as
@@ -59,9 +59,9 @@ With `udp.conf` the gateway also receives the datagrams it sends to
 prints each CAN frame it receives. `use gw-inject` lists every option.
 
 ```sh
-gw-inject -S /alt -u 127.0.0.1 0x120 0207          # UDP to port 17220
-gw-inject -b /alt/dev/bpf -f -s 0x120 0207         # raw Ethernet, CAN FD with BRS
-gw-inject -l -b /alt/dev/bpf                       # print what goes over lan865x0
+gw-inject -S /t1s -u 127.0.0.1 0x120 0207          # UDP to port 17220
+gw-inject -b /t1s/dev/bpf -f -s 0x120 0207         # raw Ethernet, CAN FD with BRS
+gw-inject -l -b /t1s/dev/bpf                       # print what goes over lan865x0
 gw-inject -l -u 127.0.0.1 -p 17221                 # print the local feed
 ```
 
@@ -85,8 +85,8 @@ node.
 Start, in this order:
 
 ```sh
-SOCK=/alt tcpdump -i lan865x0 -U -w gw.pcap ether proto 0x22f0   # root
-gw-inject -l -b /alt/dev/bpf
+SOCK=/t1s tcpdump -i lan865x0 -U -w gw.pcap ether proto 0x22f0   # root
+gw-inject -l -b /t1s/dev/bpf
 t1s-gateway -v -c l2.conf
 ```
 
@@ -106,7 +106,7 @@ SOCK=/can can-write -i 0x330 -d 11223344 vcan0
 ```sh
 SOCK=/can can-read --fd -f 0x220,0x7ff vcan0
 t1s-gateway -v -c udp.conf
-gw-inject -S /alt -u 127.0.0.1 0x120 0207
+gw-inject -S /t1s -u 127.0.0.1 0x120 0207
 ```
 
 Pass: `can-read` shows a CAN FD frame with identifier 0x220, length 2
@@ -119,7 +119,7 @@ With `udp.conf`, `can-read` as above, and the local feed printed by
 
 | Send | Pass |
 |---|---|
-| `gw-inject -S /alt -u 127.0.0.1 0x120 0207` | 0x220 `02 07` as CAN FD on vcan0 |
+| `gw-inject -S /t1s -u 127.0.0.1 0x120 0207` | 0x220 `02 07` as CAN FD on vcan0 |
 | the same with data `0508` | nothing: 5 is not in the map; route `stalk` counts `drop_map` |
 | the same with `-k 2` | nothing: another `can_bus_id`; the 10BASE-T1S port counts `rx_other` |
 | the same with `-n 5 -t 2` | the first frame goes out at once and only the newest of the others follows; route `stalk` counts `held` and `replaced` |
@@ -141,7 +141,7 @@ With `udp.conf`, `can-read` as above, and the local feed printed by
 | `SOCK=/can ifconfig vcan0 down` (root) | the log shows `can: vcan0: Network is down; closing` and `can: up -> down` |
 | then `SOCK=/can ifconfig vcan0 up` | the log shows `can: vcan0: open` and `can: down -> up`; frames are routed again |
 | the same with `status_interval 0` and no traffic | the same lines, within `reopen` milliseconds: the health check finds the interface down without a frame to send |
-| `SOCK=/alt ifconfig lan865x0 down`, then `up` (root) | `t1s: lan865x0: Network is down; closing` and `t1s: up -> down`; after `up`, `t1s: lan865x0: open` and `t1s: down -> up` |
+| `SOCK=/t1s ifconfig lan865x0 down`, then `up` (root) | `t1s: lan865x0: Network is down; closing` and `t1s: up -> down`; after `up`, `t1s: lan865x0: open` and `t1s: down -> up` |
 
 Stopping an io-sock instance and the gateway itself are checked with
 the service set-up, where `plms` starts them again: see "Running as a
