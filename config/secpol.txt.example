@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+# SPDX-License-Identifier: Apache-2.0
+#
+# Security policy rules for t1s-gateway, for a QNX 8.0 system where a
+# policy is in force. Put them in your own policy, which secpolcompile
+# compiles. docs/usage.md says how to start the gateway with its type.
+#
+# The rules use these types of the rest of the policy. Change the names
+# to the ones it has, and declare them before these rules.
+#
+#   slogger2_t       slogger2, for the log
+#   devb_t           the driver of the disk that the files are on
+#   pipe_t           pipe. A signal reaches the gateway's loop through one
+#   io_sock_t        the system's main io-sock, for the local feed
+#   io_sock_can_t    the io-sock instance /can
+#   io_sock_t1s_t    the io-sock instance /t1s
+#
+# io-sock looks up the ability network/jailroot for each client. Declare
+# it once in the policy, before these rules:
+#
+#   ability network/jailroot allow { root nonroot };
+
+type t1s_gateway_t;
+# The gateway serves no path and starts no program. "nonroot" gives the
+# rights to the user it runs as. Without it only root would have them.
+allow t1s_gateway_t self:ability {
+    nonroot
+    # Loads shared libraries.
+    prot_exec
+    map_fixed
+    network/jailroot
+};
+allow t1s_gateway_t { slogger2_t devb_t pipe_t io_sock_t io_sock_can_t
+    io_sock_t1s_t }:channel connect;

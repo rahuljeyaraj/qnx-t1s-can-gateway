@@ -261,6 +261,31 @@ again. Until then it logs `Permission denied` once and keeps trying.
 To use another user, change `GW_USER` in the script and the uid in the
 `acl` task.
 
+### Running with a security policy
+
+A QNX security policy gives a process a type, and its rules say what a
+process of that type may do.
+[config/secpol.txt.example](../config/secpol.txt.example) has the rules
+for the gateway, with the type `t1s_gateway_t` and a comment for each
+right. Put them in your own policy and compile that with `secpolcompile`.
+The gateway may then connect only to the services that the rules name.
+
+With the policy in force, start the gateway with its type:
+
+```sh
+on -T t1s_gateway_t -u qnxuser t1s-gateway -c <file>
+```
+
+In a `plms` task that runs the gateway itself, that is
+`stype = "t1s_gateway_t"`. Without a policy `plms` ignores it.
+
+The io-sock instances need types of their own. The rules for `/t1s` are
+in [qnx-t1s](https://github.com/rahuljeyaraj/qnx-t1s). The policy of
+[qnx-demo-app](https://github.com/rahuljeyaraj/qnx-demo-app) has both, in
+`config/secpol/demo.txt`.
+[config/can-setup.sh.example](../config/can-setup.sh.example) lets `/can`
+change its type once the CAN interface is up, when a policy is in force.
+
 ### Checks
 
 With the module running, `can_sock` on `vcan0`, the demo configuration,
