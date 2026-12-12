@@ -33,10 +33,12 @@ sends and receives IEEE 1722 ACF CAN messages.
 0.1.0 is the first release. The codec, the configuration parser, the
 routing table and the gateway core are tested on the build machine,
 with a fake two-bus bench that plays the demo configuration. The whole
-gateway has run on the Raspberry Pi 4 with a virtual CAN interface in
-place of the CAN bus and the 10BASE-T1S board with no other node on the
-bus; [docs/testing.md](docs/testing.md) lists those checks. It has not
-run on a CAN board yet, nor with other nodes on either bus.
+gateway has run on the Raspberry Pi 4 between a CAN FD board and a
+10BASE-T1S board, with another node on each bus, and frames crossed in
+both directions. Each bus also went away and came back while the gateway
+ran, and the gateway opened it again by itself.
+[docs/testing.md](docs/testing.md) describes the checks that need no CAN
+board and no other node.
 
 The versions follow [Semantic Versioning](https://semver.org/). What
 they cover: the command line of `t1s-gateway`, the configuration file
@@ -61,8 +63,8 @@ Tested with:
 |---|---|
 | OS | QNX SDP 8.0 and the QNX SDP 8.0 Quick Start Target Image for the Raspberry Pi 4 |
 | Board | Raspberry Pi 4 Model B |
-| CAN | QNX's SocketCAN module (`mods-can.so`, as supplied in qnx/socketcan) and its virtual CAN interface (`devs-can-vcan.so`); the gateway built against the header at commit `6e86ea4`. A Soldered 333020 board (MCP2518FD) with `can-mcp25xxfd` at the same commit, set up as in [docs/usage.md](docs/usage.md) "A CAN board", exchanging CAN FD frames with the demo's chassis node; the gateway itself not yet run on it |
-| 10BASE-T1S | MikroElektronika Two-Wire ETH Click (MIKROE-5543) on the Pi, with a development build of `devs-lan865x` from qnx-t1s; no other node on the bus |
+| CAN | QNX's SocketCAN module (`mods-can.so`, as supplied in qnx/socketcan) and its virtual CAN interface (`devs-can-vcan.so`); the gateway built against the header at commit `6e86ea4`. A Soldered 333020 board (MCP2518FD) with `can-mcp25xxfd` at the same commit, set up as in [docs/usage.md](docs/usage.md) "A CAN board", with [can-node-rp2350](https://github.com/rahuljeyaraj/can-node-rp2350) as the other node |
+| 10BASE-T1S | MikroElektronika Two-Wire ETH Click (MIKROE-5543) on the Pi, with `devs-lan865x` from qnx-t1s and [t1s-node-esp32s3](https://github.com/rahuljeyaraj/t1s-node-esp32s3) as another node |
 | Captures | Wireshark 4.6 |
 | Host tests | gcc, plain and with the address and undefined-behaviour sanitizers |
 
@@ -116,15 +118,9 @@ are this project's own catalogue, not a standard.
 
 ## Known limitations
 
-- The gateway has not run on a CAN board yet: the CAN side has been
-  tested only with QNX's virtual CAN interface. The CAN port's handling
-  of bus-off, restart and error passive has not run yet; the core's
-  response to those states is tested on the build machine.
-- On 10BASE-T1S it has run only with no other node on the bus. Frames
-  from another node over raw Ethernet have not been received yet; the
-  direction from 10BASE-T1S to CAN has been tested over UDP on the
-  gateway's own machine.
-- Zephyr applications for test nodes are not part of this release.
+- The CAN port's handling of bus-off, restart and error passive has not
+  been tested on a CAN board. The core's response to those states is
+  tested on the build machine.
 - One CAN interface and one 10BASE-T1S interface per gateway process.
 - IEEE 1722-2016 NTSCF version 0 with ACF CAN Brief messages only (ACF
   CAN messages are accepted on receive, their timestamps ignored). No
