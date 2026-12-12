@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 The first release.
 
 ### Added
@@ -56,4 +58,5 @@ The first release.
   policy. With a policy in force, `config/can-setup.sh.example` lets the
   io-sock instance `/can` give up the rights of its start.
 
-[unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main
+[unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/releases/tag/v0.1.0
