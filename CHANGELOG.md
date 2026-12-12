@@ -52,5 +52,8 @@ The first release.
   and the gateway core, with a fake two-bus bench that plays the demo
   (`make check`), and documents on building, usage, the wire format,
   the architecture and testing in `docs/`.
+- `config/secpol.txt.example`, the rules for the gateway in a QNX security
+  policy. With a policy in force, `config/can-setup.sh.example` lets the
+  io-sock instance `/can` give up the rights of its start.
 
 [unreleased]: https://github.com/rahuljeyaraj/qnx-t1s-can-gateway/commits/main

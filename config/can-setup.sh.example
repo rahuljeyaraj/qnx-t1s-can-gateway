@@ -64,3 +64,11 @@ if ! ifconfig $IF up; then
 	echo "can-setup: $IF: ifconfig up failed" >&2
 	exit 1
 fi
+
+# With a security policy in force, the instance now gives up the rights
+# that it needed only to start.
+if [ -e /proc/boot/secpol.bin ] &&
+    ! sysctl qnx.sec.transition=1 >/dev/null; then
+	echo "can-setup: $CAN_SOCK did not change its security type" >&2
+	exit 1
+fi
