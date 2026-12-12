@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="970" height="880" viewBox="0 0 970 880">
+<!--
+SPDX-FileCopyrightText: 2026 Rahul Jeyaraj
+SPDX-License-Identifier: Apache-2.0
+-->
+<style>
+text{font-family:"Segoe UI",Arial,sans-serif;fill:#1f2933}
+.title{font-size:20px;font-weight:600}
+.label{font-size:18px;font-weight:600}
+.box{font-size:17px;font-weight:600}
+.small{font-size:14px;fill:#52606d}
+.origin{font-size:15px;font-weight:600;fill:#2b7a4b}
+.tag{font-size:15px;font-weight:600;fill:#52606d;paint-order:stroke;stroke-width:5px;stroke-linejoin:round}
+.leg{font-size:16px;fill:#3e4c59}
+</style>
+<rect width="970" height="880" fill="#ffffff"/>
+<rect x="50" y="40" width="870" height="352" rx="12" fill="#faf8ff" stroke="#6b4fbb" stroke-width="2"/>
+<text x="74" y="72" text-anchor="start" class="title">t1s-gateway</text>
+<rect x="110" y="100" width="230" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="225.0" y="128.0" text-anchor="middle" class="box">Configuration</text>
+<text x="225.0" y="150.0" text-anchor="middle" class="small">reads the routing table</text>
+<rect x="380" y="100" width="490" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="625.0" y="128.0" text-anchor="middle" class="box">Routing</text>
+<text x="625.0" y="150.0" text-anchor="middle" class="small">which frames cross, and how they change</text>
+<rect x="110" y="198" width="230" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="225.0" y="226.0" text-anchor="middle" class="box">IEEE 1722 codec</text>
+<text x="225.0" y="248.0" text-anchor="middle" class="small">CAN frames in packets</text>
+<rect x="380" y="198" width="490" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="625.0" y="226.0" text-anchor="middle" class="box">Gateway core</text>
+<text x="625.0" y="248.0" text-anchor="middle" class="small">bus states, timers and counters</text>
+<rect x="110" y="296" width="350" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="285.0" y="324.0" text-anchor="middle" class="box">T1S port</text>
+<text x="285.0" y="346.0" text-anchor="middle" class="small">through BPF</text>
+<rect x="520" y="296" width="350" height="64" rx="8" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="695.0" y="324.0" text-anchor="middle" class="box">CAN port</text>
+<text x="695.0" y="346.0" text-anchor="middle" class="small">through SocketCAN</text>
+<path d="M 340 132.0 L 370 132.0" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 380 132.0 L 368 125.0 L 368 139.0 Z" fill="#7b8794"/>
+<path d="M 625 174 L 625 188" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 625 164 L 618 176 L 632 176 Z" fill="#7b8794"/>
+<path d="M 625 198 L 632 186 L 618 186 Z" fill="#7b8794"/>
+<path d="M 225 272 L 225 286" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 225 262 L 218 274 L 232 274 Z" fill="#7b8794"/>
+<path d="M 225 296 L 232 284 L 218 284 Z" fill="#7b8794"/>
+<path d="M 420 272 L 420 286" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 420 262 L 413 274 L 427 274 Z" fill="#7b8794"/>
+<path d="M 420 296 L 427 284 L 413 284 Z" fill="#7b8794"/>
+<path d="M 695 272 L 695 286" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 695 262 L 688 274 L 702 274 Z" fill="#7b8794"/>
+<path d="M 695 296 L 702 284 L 688 284 Z" fill="#7b8794"/>
+<rect x="110" y="462" width="350" height="130" rx="12" fill="#e8f1fb" stroke="#1f5aa6" stroke-width="2"/>
+<text x="134" y="494" text-anchor="start" class="title">io-sock for T1S</text>
+<rect x="134" y="514" width="302" height="54" rx="8" fill="#f3f5f8" stroke="#aeb8c2" stroke-width="2"/>
+<text x="285.0" y="547.0" text-anchor="middle" class="box">qnx-t1s driver</text>
+<path d="M 285 370 L 285 452" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 285 360 L 278 372 L 292 372 Z" fill="#7b8794"/>
+<path d="M 285 462 L 292 450 L 278 450 Z" fill="#7b8794"/>
+<text x="299" y="430" text-anchor="start" class="tag" style="stroke:#ffffff">Ethernet frames</text>
+<path d="M 285 602 L 285 652" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 285 592 L 278 604 L 292 604 Z" fill="#7b8794"/>
+<path d="M 285 662 L 292 650 L 278 650 Z" fill="#7b8794"/>
+<text x="299" y="632" text-anchor="start" class="tag" style="stroke:#ffffff">SPI</text>
+<rect x="520" y="462" width="350" height="130" rx="12" fill="#e8f1fb" stroke="#1f5aa6" stroke-width="2"/>
+<text x="544" y="494" text-anchor="start" class="title">io-sock for CAN</text>
+<rect x="544" y="514" width="302" height="54" rx="8" fill="#e8f1fb" stroke="#1f5aa6" stroke-width="2"/>
+<text x="695.0" y="547.0" text-anchor="middle" class="box">QNX's CAN FD driver</text>
+<path d="M 695 370 L 695 452" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 695 360 L 688 372 L 702 372 Z" fill="#7b8794"/>
+<path d="M 695 462 L 702 450 L 688 450 Z" fill="#7b8794"/>
+<text x="709" y="430" text-anchor="start" class="tag" style="stroke:#ffffff">CAN frames</text>
+<path d="M 695 602 L 695 652" stroke="#7b8794" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M 695 592 L 688 604 L 702 604 Z" fill="#7b8794"/>
+<path d="M 695 662 L 702 650 L 688 650 Z" fill="#7b8794"/>
+<text x="709" y="632" text-anchor="start" class="tag" style="stroke:#ffffff">SPI</text>
+<rect x="195" y="662" width="180" height="50" rx="8" fill="#ffffff" stroke="#5f6b7a" stroke-width="2"/>
+<text x="285.0" y="693.0" text-anchor="middle" class="box">LAN8651</text>
+<rect x="605" y="662" width="180" height="50" rx="8" fill="#ffffff" stroke="#5f6b7a" stroke-width="2"/>
+<text x="695.0" y="693.0" text-anchor="middle" class="box">MCP2518FD</text>
+<path d="M 285 712 V 768 M 80 768 H 460" stroke="#d9822b" stroke-width="4" fill="none" stroke-linecap="round"/>
+<text x="301" y="752" text-anchor="start" class="tag" style="fill:#b8650f;stroke:#ffffff">10BASE-T1S pair</text>
+<path d="M 695 712 V 768 M 510 768 H 890" stroke="#52606d" stroke-width="4" fill="none" stroke-linecap="round"/>
+<text x="711" y="752" text-anchor="start" class="tag" style="fill:#52606d;stroke:#ffffff">CAN FD bus</text>
+<rect x="250" y="820" width="26" height="20" rx="4" fill="#efe9fb" stroke="#6b4fbb" stroke-width="2"/>
+<text x="288" y="836" text-anchor="start" class="leg">This project</text>
+<rect x="430" y="820" width="26" height="20" rx="4" fill="#e8f1fb" stroke="#1f5aa6" stroke-width="2"/>
+<text x="468" y="836" text-anchor="start" class="leg">QNX software</text>
+<rect x="610" y="820" width="26" height="20" rx="4" fill="#ffffff" stroke="#5f6b7a" stroke-width="2"/>
+<text x="648" y="836" text-anchor="start" class="leg">Chip</text>
+</svg>

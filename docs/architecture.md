@@ -10,26 +10,13 @@ C99 that knows nothing about QNX, so it builds and is tested on any
 machine; only the ports to the two buses and the process around them
 use QNX headers.
 
-```
- io-sock "/can"                          io-sock "/t1s"
- SocketCAN module + CAN FD driver        10BASE-T1S driver (devs-lan865x)
-        |  can0: CAN_RAW socket                 |  lan865x0: BPF device
-        |                                       |  (or UDP port 17220)
- +------v---------------------------------------v-------------------+
- | src/gw_main.c  process: select() loop, signals, reload           |  QNX
- | src/gw_can.c   CAN port: SocketCAN raw socket, error frames      |  QNX
- | src/gw_eth.c   T1S port: BPF (0x22F0) or UDP; local feed         |  QNX
- | src/gw_qnx.c   clock, slog2 log, io-sock choice, signals         |  QNX
- +------------------------- struct gw_env --------------------------+
- | src/gw.c       core: bus states, dispatch, timers, status        |  C99
- | src/route.c    routing: match, rewrite, map, rate, timeout       |  C99
- | src/conf.c     configuration parser                              |  C99
- | src/acf.c      IEEE 1722 NTSCF and ACF CAN codec                 |  C99
- +------------------------------------------------------------------+
-   tests/: the C99 layers on the host, with a fake two-bus bench
-   in place of the ports
-```
-
+![The layers of t1s-gateway. The gateway core keeps the bus states, the timers
+and the counters, and asks the routing layer which frames cross and how they
+change. The configuration layer reads the routing table. The CAN port reaches
+the io-sock instance of QNX's CAN FD driver through SocketCAN, and from there
+the MCP2518FD and the CAN FD bus. The T1S port uses the IEEE 1722 codec, and
+reaches the io-sock instance of the qnx-t1s driver through BPF, and from there
+the LAN8651 and the 10BASE-T1S pair.](architecture.svg)
 
 ## Layers
 
